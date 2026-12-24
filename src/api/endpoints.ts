@@ -2,6 +2,7 @@ import { api, applySession, dropSession } from "./client";
 import { tokenStore } from "@/auth/tokenStore";
 import type {
   AppNotification,
+  ChapterList,
   HomePick,
   MangaDetail,
   MoodRequest,
@@ -44,6 +45,9 @@ export const authApi = {
     api.post("/auth/change-password", { current_password, new_password }),
 };
 
+/** The server asks the source site for a title's chapters when it has no saved copy, which can be two requests to a slow site. */
+export const CHAPTERS_TIMEOUT_MS = 30_000;
+
 export const trackingApi = {
   list: () => api.get<TrackedManga[]>("/tracked-manga"),
   stats: () => api.get<TrackingStats>("/tracked-manga/stats"),
@@ -52,6 +56,7 @@ export const trackingApi = {
   fromSource: (body: TrackFromSourceRequest) => api.post<TrackedManga>("/tracked-manga/from-source", body),
   update: (id: number, body: TrackedMangaUpdate) => api.patch<TrackedManga>(`/tracked-manga/${id}`, body),
   remove: (id: number) => api.delete<void>(`/tracked-manga/${id}`),
+  chapters: (id: number) => api.get<ChapterList>(`/tracked-manga/${id}/chapters`, { timeoutMs: CHAPTERS_TIMEOUT_MS }),
 };
 
 export const mangaApi = {

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { trackingApi } from "@/api/endpoints";
 import type { TrackedManga } from "@/api/types";
 import { Button, ErrorNote, Screen } from "@/components/ui";
@@ -19,16 +19,19 @@ import { applyView, hasUnread, isNarrowed, paginate, type LibraryView } from "@/
 import { FILTERS } from "@/utils/library";
 import { openInBrowser } from "@/utils/browser";
 import { useOpenChapter } from "@/hooks/useOpenChapter";
+import { chaptersWithin, RESUME_WAIT_MS } from "@/hooks/useChapterList";
 import { useFollowPick, useHomePicks } from "@/hooks/useHomePicks";
 import { useSortPreference } from "@/hooks/useSortPreference";
 import { useUpdatesFeed } from "@/hooks/useUpdatesFeed";
 import { useWarmBrowser } from "@/hooks/useWarmBrowser";
+import { chapterAfter } from "@/utils/chapterList";
 import { continueCards, type ContinueCard } from "@/utils/continueReading";
 import { fromRecent } from "@/utils/feed";
 import { slopFor } from "@/utils/touch";
 import { palette } from "@/theme";
 
 export default function Library() {
+  const qc = useQueryClient();
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [query, setQuery] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -47,13 +50,30 @@ export default function Library() {
   const picks = useHomePicks();
   const { states: followStates, follow } = useFollowPick();
   const resume = useMemo(() => continueCards(items ?? []), [items]);
-  // Opens the page of the last chapter read (its "next" button goes on from there); progress changes only when the reader marks a chapter read.
+  // Opens the next chapter of a title being read: asks for the title's chapter list (kept for a while, so usually instant), finds the
+  // chapter after the last one read and opens its page. If the list does not come in a few seconds, or has no such chapter, it opens
+  // the page of the last chapter read instead (its own "next" button goes on from there), or the title. Never changes progress.
+  const [resuming, setResuming] = useState<number | null>(null);
+  const looking = useRef(false); // set at once, so a second tap in the same moment is ignored before the screen has caught up
   const resumeReading = useCallback(
-    (card: ContinueCard) => {
-      if (card.url) void openInBrowser(card.url);
+    async (card: ContinueCard) => {
+      if (looking.current) return;
+      let url = card.url;
+      if (card.hasSource) {
+        looking.current = true;
+        setResuming(card.trackingId);
+        try {
+          const found = await chaptersWithin(qc, card.trackingId, RESUME_WAIT_MS);
+          url = (found && chapterAfter(found.chapters, card.read)?.url) || card.url;
+        } finally {
+          looking.current = false;
+          setResuming(null);
+        }
+      }
+      if (url) void openInBrowser(url);
       else router.push({ pathname: "/manga/[id]", params: { id: String(card.trackingId) } });
     },
-    [],
+    [qc],
   );
   const counts = useMemo(() => countByFilter(items ?? []), [items]);
   const behindCount = useMemo(() => (items ?? []).filter(hasUnread).length, [items]);
@@ -117,7 +137,7 @@ export default function Library() {
   const header = (
     <>
       <ScreenHeader title="Library" subtitle={subtitle} right={bell} />
-      <HeroPicks picks={picks.data ?? []} settled={!picks.isPending} states={followStates} onFollow={follow} onSearch={() => router.navigate("/search")} resume={resume} onResume={resumeReading} />
+      <HeroPicks picks={picks.data ?? []} settled={!picks.isPending} states={followStates} onFollow={follow} onSearch={() => router.navigate("/search")} resume={resume} onResume={resumeReading} resumingId={resuming} />
       <MoodEntry onOpen={() => router.push("/mood")} />
       <NewRail chapters={fresh} caughtUp={caughtUp} onOpen={(c) => openChapter(fromRecent(c))} onSeeAll={() => router.navigate("/updates")} />
       {items && items.length > 0 ? (

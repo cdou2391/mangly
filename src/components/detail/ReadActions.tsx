@@ -6,6 +6,8 @@ import { palette } from "@/theme";
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
 const ICON: Record<ReadKind, IconName> = {
+  next: "play",
+  current: "bookmark-outline",
   continue: "play",
   first: "play-skip-back-outline",
   latest: "book-outline",
@@ -13,31 +15,29 @@ const ICON: Record<ReadKind, IconName> = {
 };
 
 /**
- * How to read this title, in order of what a reader wants: one big button for the obvious next step (continue where they are, or
- * start from the right end), and the other ways in as a row of quiet tiles under it. Opening any of them never changes progress.
+ * How to read this title, in order of what a reader wants: one big button for the obvious next step (the next chapter, or
+ * wherever else the reader should start), and the other ways in as a row of quiet tiles under it. Opening any of them never
+ * changes progress.
  */
 export function ReadActions({
   primary,
   others,
-  progressLabel,
+  currentLabel,
+  nextLabel,
   siteName,
   onOpen,
 }: {
   primary: ReadAction | null;
   others: ReadAction[];
-  /** Where the reader is ("Ch. 10"), shown under Continue. */
-  progressLabel: string | null;
+  /** The chapter the reader is on ("Ch. 10"), when they have started. */
+  currentLabel: string | null;
+  /** The chapter after it ("Ch. 11"), when the title's chapter list has one. */
+  nextLabel: string | null;
   siteName: string | null;
   onOpen: (url: string) => void;
 }) {
   if (!primary && others.length === 0) return null;
-  const main = primary
-    ? primary.kind === "continue"
-      ? { label: "Continue reading", sub: progressLabel }
-      : primary.kind === "first"
-        ? { label: "Read first chapter", sub: null }
-        : { label: "Read latest chapter", sub: null }
-    : null;
+  const main = primary ? bigButton(primary.kind, currentLabel, nextLabel) : null;
 
   return (
     <View style={styles.wrap}>
@@ -58,19 +58,18 @@ export function ReadActions({
       {others.length > 0 ? (
         <View style={styles.tiles}>
           {others.map((o) => {
-            const site = o.kind === "site";
-            const label = o.kind === "first" ? "First chapter" : o.kind === "latest" ? "Latest chapter" : "Open site";
+            const tile = tileText(o.kind, currentLabel, siteName);
             return (
               <Pressable
                 key={o.kind}
-                accessibilityRole={site ? "link" : "button"}
-                accessibilityLabel={site ? `Open on ${siteName ?? "the source site"}` : o.kind === "first" ? "Read first chapter" : "Read latest chapter"}
+                accessibilityRole={o.kind === "site" ? "link" : "button"}
+                accessibilityLabel={tile.spoken}
                 onPress={() => onOpen(o.url)}
                 style={({ pressed }) => [styles.tile, pressed && { opacity: 0.8 }]}
               >
                 <Ionicons name={ICON[o.kind]} size={20} color={palette.text} />
                 <Text numberOfLines={1} style={styles.tileText}>
-                  {label}
+                  {tile.label}
                 </Text>
               </Pressable>
             );
@@ -79,6 +78,35 @@ export function ReadActions({
       ) : null}
     </View>
   );
+}
+
+function bigButton(kind: ReadKind, current: string | null, next: string | null): { label: string; sub: string | null } {
+  switch (kind) {
+    case "next":
+      return { label: next ? `Read ${next}` : "Read next chapter", sub: current ? `You're on ${current}` : null };
+    case "current":
+      return { label: current ? `Read ${current} again` : "Read this chapter", sub: "You're caught up" };
+    case "continue":
+      return { label: "Continue reading", sub: current };
+    case "first":
+      return { label: "Read first chapter", sub: null };
+    default:
+      return { label: "Read latest chapter", sub: null };
+  }
+}
+
+/** Short on screen (four tiles share a row), full for a screen reader. */
+function tileText(kind: ReadKind, current: string | null, site: string | null): { label: string; spoken: string } {
+  switch (kind) {
+    case "current":
+      return { label: current ?? "Current", spoken: current ? `Read ${current}` : "Read the chapter you are on" };
+    case "first":
+      return { label: "First", spoken: "Read first chapter" };
+    case "latest":
+      return { label: "Latest", spoken: "Read latest chapter" };
+    default:
+      return { label: "Site", spoken: `Open on ${site ?? "the source site"}` };
+  }
 }
 
 const styles = StyleSheet.create({

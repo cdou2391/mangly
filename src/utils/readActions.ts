@@ -1,5 +1,9 @@
-/** What the title page can open for reading, from where the reader is: one main action and the rest as quiet alternatives. */
-export type ReadKind = "continue" | "first" | "latest" | "site";
+/**
+ * What the title page can open for reading, from where the reader is: one main action and the rest as quiet alternatives.
+ * - next: the chapter after the one you are on; current: the chapter you are on; both found by number in the title's chapter list.
+ * - continue: the page last opened from the app (can be stale), used when the chapter list is not available.
+ */
+export type ReadKind = "next" | "current" | "continue" | "first" | "latest" | "site";
 
 export interface ReadAction {
   kind: ReadKind;
@@ -9,7 +13,8 @@ export interface ReadAction {
 export interface ReadLinks {
   /** The reader has begun this title (is on a chapter after 0). */
   started: boolean;
-  /** The page of the chapter last read, when it can be trusted. */
+  nextUrl: string | null;
+  currentUrl: string | null;
   continueUrl: string | null;
   firstUrl: string | null;
   latestUrl: string | null;
@@ -18,18 +23,25 @@ export interface ReadLinks {
 }
 
 /**
- * The one thing to put first, and everything else that can be opened, in a fixed order (first chapter, latest chapter, the site).
- * The main action is Continue when there is a page to continue from; otherwise it is where this reader would start: the latest
- * chapter for someone already reading, the first chapter for someone who has not started. The site itself is never the main action.
+ * The one thing to put first, and everything else that can be opened, in a fixed order (current chapter, first, latest, site).
+ * For someone who has started the main action is the next chapter; with nothing after it (caught up) the chapter they are on;
+ * with no chapter list, the last page they opened; then the latest chapter. Someone who has not started gets the first chapter.
+ * The site itself is never the main action.
  */
 export function readActions(links: ReadLinks): { primary: ReadAction | null; others: ReadAction[] } {
-  const available: ReadAction[] = [];
-  if (links.continueUrl) available.push({ kind: "continue", url: links.continueUrl });
-  if (links.firstUrl) available.push({ kind: "first", url: links.firstUrl });
-  if (links.latestUrl) available.push({ kind: "latest", url: links.latestUrl });
-  if (links.siteUrl) available.push({ kind: "site", url: links.siteUrl });
+  const all: ReadAction[] = [];
+  const add = (kind: ReadKind, url: string | null) => url && all.push({ kind, url });
+  add("next", links.nextUrl);
+  add("current", links.currentUrl);
+  add("continue", links.continueUrl);
+  add("first", links.firstUrl);
+  add("latest", links.latestUrl);
+  add("site", links.siteUrl);
 
-  const order: ReadKind[] = links.continueUrl ? ["continue"] : links.started ? ["latest", "first"] : ["first", "latest"];
-  const primary = order.map((kind) => available.find((a) => a.kind === kind)).find((a) => a !== undefined) ?? null;
-  return { primary, others: available.filter((a) => a !== primary) };
+  const order: ReadKind[] = links.started ? ["next", "current", "continue", "latest", "first"] : ["first", "latest"];
+  const primary = order.map((kind) => all.find((a) => a.kind === kind)).find((a) => a !== undefined) ?? null;
+  // "Continue" is the stale stand-in for next/current, so it is only ever the main action; the others are tiles.
+  const tileOrder: ReadKind[] = ["current", "first", "latest", "site"];
+  const others = tileOrder.map((kind) => all.find((a) => a.kind === kind)).filter((a): a is ReadAction => a !== undefined && a !== primary);
+  return { primary, others };
 }

@@ -24,7 +24,7 @@ describe("savedChapterUrl", () => {
 describe("continueCards", () => {
   it("suggests the chapter after the last one read, and how many are left", () => {
     const [card] = continueCards([item(1, { last_chapter_url: "https://x.test/m/chapter-23/" })]);
-    expect(card).toEqual({ trackingId: 1, title: "Title 1", coverUrl: "c.jpg", read: 23, next: 24, toGo: 22, url: "https://x.test/m/chapter-23/" });
+    expect(card).toEqual({ trackingId: 1, title: "Title 1", coverUrl: "c.jpg", read: 23, next: 24, toGo: 22, url: "https://x.test/m/chapter-23/", hasSource: false });
     expect(nextLine(card)).toBe("Next up: Ch. 24");
     expect(toGoLine(card)).toBe("You're on Ch. 23 · 22 chapters to go");
   });
@@ -66,6 +66,12 @@ describe("continueCards", () => {
     ]);
     expect(cards.map((c) => c.trackingId)).toEqual([2, 4, 3]);
     expect(continueCards([item(1), item(2)], 1)).toHaveLength(1);
+  });
+
+  it("says whether the title has a source site to look the next chapter up on", () => {
+    const source = { id: 9 } as TrackedManga["preferred_source_record"];
+    expect(continueCards([item(1, { preferred_source_record: source })])[0].hasSource).toBe(true);
+    expect(continueCards([item(1)])[0].hasSource).toBe(false);
   });
 
   it("has no link when the saved one is for another chapter", () => {

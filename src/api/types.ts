@@ -88,6 +88,22 @@ export interface TrackedManga {
   preferred_source_record: MangaSourceRecord | null;
 }
 
+/** One chapter of a title as its source site lists it (GET /tracked-manga/{id}/chapters). */
+export interface ChapterEntry {
+  name: string;
+  url: string;
+  /** The number read out of the name; null when the name has none ("Extra"). */
+  number: number | null;
+}
+
+export interface ChapterList {
+  source: string;
+  /** When MangaPulse asked the site; the list is kept for hours, so this can be a while ago. */
+  fetched_at: string;
+  /** Newest first, as the site lists them. */
+  chapters: ChapterEntry[];
+}
+
 export interface TrackedMangaUpdate {
   last_chapter_read?: string | null;
   last_chapter_url?: string | null;

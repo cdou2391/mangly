@@ -11,13 +11,14 @@ import { palette } from "@/theme";
 import { ApiError } from "@/api/client";
 import type { TrackedManga } from "@/api/types";
 
-jest.mock("@/api/endpoints", () => ({ trackingApi: { list: jest.fn(), update: jest.fn(), remove: jest.fn() } }));
+jest.mock("@/api/endpoints", () => ({ trackingApi: { list: jest.fn(), update: jest.fn(), remove: jest.fn(), chapters: jest.fn() } }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) }, useLocalSearchParams: jest.fn() }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn(async () => ({})), warmUpAsync: jest.fn(async () => ({})), mayInitWithUrlAsync: jest.fn(async () => ({})) }));
 
 const list = trackingApi.list as jest.Mock;
 const update = trackingApi.update as jest.Mock;
 const remove = trackingApi.remove as jest.Mock;
+const chapters = trackingApi.chapters as jest.Mock;
 
 const NOW = "2026-10-14T12:00:00Z";
 function item(over: Partial<TrackedManga> = {}, manga: Partial<TrackedManga["manga"]> = {}): TrackedManga {
@@ -46,6 +47,7 @@ beforeEach(() => {
   list.mockResolvedValue([item()]);
   update.mockResolvedValue({});
   remove.mockResolvedValue(undefined);
+  chapters.mockRejectedValue(new Error("no chapter list")); // the page carries on with the links it has; tests of the list set their own
   (router.canGoBack as jest.Mock).mockReturnValue(true);
 });
 
@@ -192,9 +194,9 @@ describe("reading from the start", () => {
     withFirst(FIRST);
     await renderDetail();
     await screen.findByRole("button", { name: "Read first chapter" });
-    expect(screen.getByText("First chapter")).toBeTruthy(); // the tile's short label; a screen reader gets "Read first chapter"
+    expect(screen.getByText("First")).toBeTruthy(); // the tile's short label; a screen reader gets "Read first chapter"
     expect(screen.getByText("Read latest chapter")).toBeTruthy(); // the main button
-    expect(screen.queryByText("Latest chapter")).toBeNull(); // not also a tile
+    expect(screen.queryByText("Latest")).toBeNull(); // not also a tile
   });
 
   it("shows only the latest chapter, with its full label, until the server has the first chapter's link", async () => {
@@ -840,9 +842,9 @@ describe("the way to read", () => {
     withLinks({ last_chapter_url: LINK });
     await renderDetail();
     await open("Continue reading");
-    expect(screen.getByText("First chapter")).toBeTruthy();
-    expect(screen.getByText("Latest chapter")).toBeTruthy();
-    expect(screen.getByText("Open site")).toBeTruthy();
+    expect(screen.getByText("First")).toBeTruthy();
+    expect(screen.getByText("Latest")).toBeTruthy();
+    expect(screen.getByText("Site")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Read latest chapter" }));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/latest", BROWSER_OPTIONS);
     await fireEvent.press(screen.getByRole("link", { name: "Open on MangaRead" }));
@@ -854,7 +856,7 @@ describe("the way to read", () => {
     await renderDetail();
     await fireEvent.press(await open("Read first chapter"));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(FIRST, BROWSER_OPTIONS);
-    expect(screen.getByText("Latest chapter")).toBeTruthy(); // the latest is a tile
+    expect(screen.getByText("Latest")).toBeTruthy(); // the latest is a tile
   });
 
   it("offers the latest chapter as the big action to someone reading with no page to continue from", async () => {
@@ -862,7 +864,7 @@ describe("the way to read", () => {
     await renderDetail();
     await open("Read latest chapter");
     expect(screen.queryByRole("button", { name: "Continue reading" })).toBeNull();
-    expect(screen.getByText("First chapter")).toBeTruthy();
+    expect(screen.getByText("First")).toBeTruthy();
   });
 
   it("shows only the site when it is the one thing it can open", async () => {
@@ -954,5 +956,136 @@ describe("marking everything as read", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Mark Ch. 16 as read" }));
     expect(within(screen.getByTestId("confirm-dialog")).getByText("Mark 6 chapters as read?")).toBeTruthy();
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("opening your own chapter and the next one", () => {
+  const entry = (n: number | null, url = `https://x.test/ch-${n}`, name = n === null ? "Extra" : `Chapter ${n}`) => ({ name, url, number: n });
+  const listing = (...chaptersNewestFirst: ReturnType<typeof entry>[]) => ({ source: "mangaread", fetched_at: NOW, chapters: chaptersNewestFirst });
+  const reading = (read: string, latest = "Chapter 12", over: Partial<TrackedManga> = {}) =>
+    list.mockResolvedValue([item({ last_chapter_read: read, ...over }, { latest_chapter: latest, latest_chapter_url: "https://x.test/ch-12" })]);
+
+  it("makes the next chapter the big action, telling you where you are, and opens it", async () => {
+    reading("10");
+    chapters.mockResolvedValue(listing(entry(12), entry(11), entry(10), entry(1)));
+    await renderDetail();
+    const main = await screen.findByRole("button", { name: "Read Ch. 11" });
+    expect(within(main).getByText("You're on Ch. 10")).toBeTruthy();
+    await fireEvent.press(main);
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/ch-11", BROWSER_OPTIONS);
+    expect(update).not.toHaveBeenCalled(); // opening a chapter never moves your progress
+  });
+
+  it("has a tile for the chapter you are on, and opens that one", async () => {
+    reading("10");
+    chapters.mockResolvedValue(listing(entry(12), entry(11), entry(10), entry(1)));
+    await renderDetail();
+    await fireEvent.press(await screen.findByRole("button", { name: "Read Ch. 10" }));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/ch-10", BROWSER_OPTIONS);
+    expect(screen.getByText("First")).toBeTruthy();
+    expect(screen.getByText("Latest")).toBeTruthy();
+    expect(screen.getByText("Site")).toBeTruthy();
+  });
+
+  it("takes the next chapter by number, not by adding one: gaps and half chapters are followed", async () => {
+    reading("10");
+    chapters.mockResolvedValue(listing(entry(12), entry(11), entry(10.5), entry(10)));
+    await renderDetail();
+    expect(await screen.findByRole("button", { name: "Read Ch. 10.5" })).toBeTruthy();
+  });
+
+  it("offers the chapter you are on again, saying you are caught up, when there is nothing after it", async () => {
+    reading("12");
+    chapters.mockResolvedValue(listing(entry(12), entry(11)));
+    await renderDetail();
+    const main = await screen.findByRole("button", { name: "Read Ch. 12 again" });
+    expect(within(main).getByText("You're caught up")).toBeTruthy();
+  });
+
+  it("starts someone who has not started at the first chapter in the list when the server has not given one", async () => {
+    list.mockResolvedValue([item({ last_chapter_read: null })]);
+    chapters.mockResolvedValue(listing(entry(12), entry(1, "https://x.test/the-start")));
+    await renderDetail();
+    await fireEvent.press(await screen.findByRole("button", { name: "Read first chapter" }));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/the-start", BROWSER_OPTIONS);
+  });
+
+  it("treats the latest chapter as the next when the list was made before it came out", async () => {
+    reading("10", "Chapter 11"); // the title says 11 is out; the saved list stops at 10
+    chapters.mockResolvedValue(listing(entry(10), entry(9)));
+    await renderDetail();
+    const main = await screen.findByRole("button", { name: "Read Ch. 11" });
+    await fireEvent.press(main);
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/latest", BROWSER_OPTIONS); // the title's own latest-chapter link
+  });
+
+  it("does not call a reader behind when the list and the title agree there is nothing after their chapter", async () => {
+    reading("12", "Chapter 12");
+    chapters.mockResolvedValue(listing(entry(12), entry(11)));
+    await renderDetail();
+    expect(await screen.findByRole("button", { name: "Read Ch. 12 again" })).toBeTruthy();
+  });
+
+  it("has no tile for 'your chapter' for someone who has not started, even when the list has a chapter 0", async () => {
+    list.mockResolvedValue([item({ last_chapter_read: null })]);
+    chapters.mockResolvedValue(listing(entry(12), entry(1), entry(0, "https://x.test/prologue", "Prologue")));
+    await renderDetail();
+    await screen.findByRole("button", { name: "Read first chapter" });
+    await waitFor(() => expect(chapters).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: /^Read Ch\. 0/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Read the chapter you are on" })).toBeNull();
+  });
+
+  it("has no tile for your chapter when the site does not list it, but still offers the next", async () => {
+    reading("10");
+    chapters.mockResolvedValue(listing(entry(12), entry(11)));
+    await renderDetail();
+    await screen.findByRole("button", { name: "Read Ch. 11" });
+    expect(screen.queryByRole("button", { name: "Read Ch. 10" })).toBeNull();
+  });
+
+  it("shows the links it already has until the list arrives, then upgrades", async () => {
+    reading("10");
+    let arrive!: () => void;
+    chapters.mockReturnValue(new Promise((resolve) => (arrive = () => resolve(listing(entry(12), entry(11), entry(10))))));
+    try {
+      await renderDetail();
+      expect(await screen.findByRole("button", { name: "Read latest chapter" })).toBeTruthy(); // no saved page here, so the latest
+      expect(screen.queryByRole("button", { name: "Read Ch. 11" })).toBeNull();
+    } finally {
+      await act(async () => arrive());
+    }
+    expect(await screen.findByRole("button", { name: "Read Ch. 11" })).toBeTruthy();
+  });
+
+  it("carries on with the saved page when the list cannot be had", async () => {
+    reading("10", "Chapter 12", { last_chapter_url: "https://x.test/ch-10" });
+    chapters.mockRejectedValue(new Error("Scraper unavailable"));
+    await renderDetail();
+    expect(await screen.findByRole("button", { name: "Continue reading" })).toBeTruthy();
+    expect(screen.queryByText(/Scraper unavailable/)).toBeNull(); // an extra, never an error on the page
+  });
+
+  it("does not ask for a list when the title has no source site", async () => {
+    list.mockResolvedValue([item({ preferred_source_record: null })]);
+    await renderDetail();
+    await screen.findByText("Naruto");
+    expect(chapters).not.toHaveBeenCalled();
+  });
+
+  it("asks for the list of this title only", async () => {
+    reading("10");
+    chapters.mockResolvedValue(listing(entry(12), entry(11)));
+    await renderDetail();
+    await screen.findByRole("button", { name: "Read Ch. 11" });
+    expect(chapters).toHaveBeenCalledWith(44);
+  });
+
+  it("never offers a chapter whose link is not a web address", async () => {
+    reading("10");
+    chapters.mockResolvedValue(listing(entry(12), entry(11, "javascript:alert(1)"), entry(10)));
+    await renderDetail();
+    await screen.findByRole("button", { name: "Read Ch. 12" }); // the next one it can open
+    expect(screen.queryByRole("button", { name: "Read Ch. 11" })).toBeNull();
   });
 });

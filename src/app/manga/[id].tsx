@@ -15,10 +15,12 @@ import { ProgressEditor } from "@/components/detail/ProgressEditor";
 import { ReadActions } from "@/components/detail/ReadActions";
 import { TagList } from "@/components/detail/TagList";
 import { RatingStars } from "@/components/detail/RatingStars";
+import { useChapterList } from "@/hooks/useChapterList";
 import { useWarmBrowser } from "@/hooks/useWarmBrowser";
 import { ErrorNote, Loading, Screen } from "@/components/ui";
 import { isWebLink, openInBrowser } from "@/utils/browser";
 import { chapterToStore, formatChapter, parseChapter, readProgress, shortChapter } from "@/utils/chapters";
+import { chapterAfter, chapterAt, firstChapter } from "@/utils/chapterList";
 import { savedChapterUrl } from "@/utils/continueReading";
 import { unreadOf } from "@/utils/library";
 import { readActions } from "@/utils/readActions";
@@ -46,6 +48,8 @@ export default function MangaDetail() {
   // The list endpoint already carries everything the detail view needs; no extra request.
   const q = useQuery({ queryKey: ["tracked"], queryFn: trackingApi.list });
   const item = q.data?.find((i) => i.id === trackingId);
+  // Every chapter with its link, when the server can list them: lets the page open the chapter you are on and the next one.
+  const chapterList = useChapterList(trackingId, !!item?.preferred_source_record);
   // The latest chapter is the page most often opened from here, so the browser is told about it ahead of the tap.
   useWarmBrowser(item ? (item.preferred_source_record?.latest_chapter_url ?? item.manga.latest_chapter_url) : null);
 
@@ -145,7 +149,25 @@ export default function MangaDetail() {
   // The chapter link saved with the progress, unless it is plainly for another chapter than the one the reader is on.
   const continueUrl = savedChapterUrl(item);
   const sourceUrl = item.preferred_source_record?.manga_details_url ?? null;
-  const { primary, others } = readActions({ started: lr !== null && lr > 0, continueUrl, firstUrl, latestUrl, siteUrl: sourceUrl });
+  const started = lr !== null && lr > 0;
+  const chapters = chapterList.data?.chapters ?? null;
+  const currentEntry = chapters && started ? chapterAt(chapters, lr) : null;
+  const nextEntry = chapters && lr !== null ? chapterAfter(chapters, lr) : null;
+  // A chapter that came out after the saved list was made is missing from it, but the title's latest-chapter link is current: when you
+  // are behind and the list has nothing after your chapter, the latest chapter is the next one.
+  const newerThanList = !!chapters && behind && latestUrl !== null && lr !== null && ll !== null;
+  const nextUrl = nextEntry?.url ?? (newerThanList ? latestUrl : null); // a chapter the list does have always wins
+  const nextNumber = nextEntry?.number ?? (newerThanList ? ll : null);
+  const numbered = (n: number | null | undefined) => (n === null || n === undefined ? null : `Ch. ${formatChapter(n)}`);
+  const { primary, others } = readActions({
+    started,
+    nextUrl,
+    currentUrl: currentEntry?.url ?? null,
+    continueUrl,
+    firstUrl: firstUrl ?? (chapters ? (firstChapter(chapters)?.url ?? null) : null),
+    latestUrl,
+    siteUrl: sourceUrl,
+  });
   const behindBy = unreadOf(item);
   // Jumping a long way in one tap is asked about first; a chapter or two is not worth a question.
   const BIG_JUMP = 5;
@@ -180,7 +202,7 @@ export default function MangaDetail() {
         </Reveal>
 
         <Reveal delay={90} style={styles.group}>
-          <ReadActions primary={primary} others={others} progressLabel={read} siteName={site} onOpen={(url) => openInBrowser(url)} />
+          <ReadActions primary={primary} others={others} currentLabel={started ? read : null} nextLabel={numbered(nextNumber)} siteName={site} onOpen={(url) => openInBrowser(url)} />
 
           <ProgressCard
             read={lr !== null && lr > 0 ? read : null}

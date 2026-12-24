@@ -165,7 +165,7 @@ export async function request<T>(
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>(path),
+  get: <T>(path: string, opts?: { timeoutMs?: number }) => request<T>(path, {}, opts),
   post: <T>(path: string, body?: unknown, opts?: { auth?: boolean; timeoutMs?: number }) =>
     request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) }, opts),
   patch: <T>(path: string, body?: unknown) =>

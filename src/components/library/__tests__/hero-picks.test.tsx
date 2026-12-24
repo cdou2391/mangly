@@ -12,15 +12,18 @@ import { HeroPicks, pickLabel, pickSubtitle } from "../HeroPicks";
 import type { ContinueCard } from "@/utils/continueReading";
 
 jest.mock("@/api/endpoints", () => ({
-  trackingApi: { list: jest.fn(), recentChapters: jest.fn(), update: jest.fn(), track: jest.fn() },
+  trackingApi: { list: jest.fn(), recentChapters: jest.fn(), update: jest.fn(), track: jest.fn(), chapters: jest.fn() },
   notificationsApi: { list: jest.fn() },
   mangaApi: { homePicks: jest.fn() },
 }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
+// A tap on Continue waits this long for the chapter list; a short wait keeps the test that never gets one quick.
+jest.mock("@/hooks/useChapterList", () => ({ ...jest.requireActual("@/hooks/useChapterList"), RESUME_WAIT_MS: 1500 }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn(async () => ({})) }));
 
 const list = trackingApi.list as jest.Mock;
 const track = trackingApi.track as jest.Mock;
+const chapters = trackingApi.chapters as jest.Mock;
 const homePicks = mangaApi.homePicks as jest.Mock;
 
 const pick = (id: number, title: string, over: Partial<HomePick> = {}): HomePick => ({
@@ -53,6 +56,7 @@ beforeEach(() => {
   (notificationsApi.list as jest.Mock).mockResolvedValue([]);
   homePicks.mockResolvedValue([similar(7, "Berserk"), pick(8, "One Piece", { readers: 4 }), pick(9, "Solo", { genres: ["Drama"] })]);
   track.mockResolvedValue(mine(7));
+  chapters.mockRejectedValue(new Error("no list"));
 });
 
 describe("what a card says", () => {
@@ -288,7 +292,7 @@ describe("in the Library", () => {
 });
 
 describe("continue reading", () => {
-  const card = (id: number, over: Partial<ContinueCard> = {}): ContinueCard => ({ trackingId: id, title: `Reading ${id}`, coverUrl: null, read: 23, next: 24, toGo: 22, url: "https://x.test/m/chapter-23/", ...over });
+  const card = (id: number, over: Partial<ContinueCard> = {}): ContinueCard => ({ trackingId: id, title: `Reading ${id}`, coverUrl: null, read: 23, next: 24, toGo: 22, url: "https://x.test/m/chapter-23/", hasSource: false, ...over });
 
   it("shows the title being read with the chapter to read next, before the recommendations", async () => {
     const onResume = jest.fn();
@@ -313,6 +317,19 @@ describe("continue reading", () => {
     expect(screen.queryByText("Find your next read")).toBeNull();
   });
 
+  it("says Continue, not Open, for a title with a source site even without a saved page: it can look up the next chapter", async () => {
+    await render(<HeroPicks picks={[]} resume={[card(1, { url: null, hasSource: true })]} settled states={{}} onFollow={jest.fn()} onSearch={jest.fn()} />);
+    expect(screen.getByText("Continue")).toBeTruthy();
+  });
+
+  it("shows which title is being looked up, and holds the other buttons meanwhile", async () => {
+    await render(<HeroPicks picks={[]} resume={[card(1, { hasSource: true }), card(2, { hasSource: true })]} resumingId={1} settled states={{}} onFollow={jest.fn()} onSearch={jest.fn()} />);
+    const busy = screen.getByRole("button", { name: "Continue Reading 1" });
+    expect(busy.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    expect(within(busy).queryByText("Continue")).toBeNull(); // a spinner instead
+    expect(screen.getByRole("button", { name: "Continue Reading 2" }).props.accessibilityState).toMatchObject({ busy: false, disabled: true });
+  });
+
   it("says Open, not Continue, when it has no chapter page to open", async () => {
     await render(<HeroPicks picks={[]} resume={[card(1, { url: null })]} settled states={{}} onFollow={jest.fn()} onSearch={jest.fn()} />);
     expect(screen.getByText("Open")).toBeTruthy();
@@ -326,7 +343,106 @@ describe("continue reading", () => {
       await renderLibrary();
       await fireEvent.press(await screen.findByRole("button", { name: "Continue Mine 1" }));
       expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/m/chapter-23/", expect.anything());
+      expect(chapters).not.toHaveBeenCalled(); // no source site: nothing to look the next chapter up on
       expect(trackingApi.update).not.toHaveBeenCalled();
+    });
+
+    describe("with a source site", () => {
+      const source = { id: 9, manga_id: 1, source: "mangaread", source_title: "Mine 1", manga_details_url: "https://x.test/m/", latest_chapter: "Chapter 45", latest_chapter_url: null, latest_chapter_at: null, last_scraped_at: null };
+      const withSource = (over: Partial<TrackedManga> = {}) => list.mockResolvedValue([reading(1, { preferred_source_record: source as never, last_chapter_url: "https://x.test/m/chapter-23/", ...over })]);
+      const entry = (n: number) => ({ name: `Chapter ${n}`, url: `https://x.test/m/chapter-${n}/`, number: n });
+      const press = async () => fireEvent.press(await screen.findByRole("button", { name: "Continue Mine 1" }));
+
+      it("opens the next chapter's own page, found in the title's chapter list", async () => {
+        withSource();
+        chapters.mockResolvedValue({ source: "mangaread", fetched_at: NOW, chapters: [entry(45), entry(24), entry(23)] });
+        await renderLibrary();
+        await press();
+        await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/m/chapter-24/", expect.anything()));
+        expect(chapters).toHaveBeenCalledWith(1);
+        expect(trackingApi.update).not.toHaveBeenCalled();
+      });
+
+      it("follows the chapter numbers, so a skipped number does not strand it", async () => {
+        withSource();
+        chapters.mockResolvedValue({ source: "mangaread", fetched_at: NOW, chapters: [entry(45), entry(26), entry(23)] });
+        await renderLibrary();
+        await press();
+        await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/m/chapter-26/", expect.anything()));
+      });
+
+      it("shows it is working while it looks, and takes no second tap", async () => {
+        withSource();
+        let arrive!: () => void;
+        chapters.mockReturnValue(new Promise((resolve) => (arrive = () => resolve({ source: "mangaread", fetched_at: NOW, chapters: [entry(24)] }))));
+        await renderLibrary();
+        await press();
+        await waitFor(() => expect(screen.getByRole("button", { name: "Continue Mine 1" }).props.accessibilityState.busy).toBe(true));
+        await fireEvent.press(screen.getByRole("button", { name: "Continue Mine 1" }));
+        expect(chapters).toHaveBeenCalledTimes(1);
+        await act(async () => arrive());
+        await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(1));
+        expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/m/chapter-24/", expect.anything());
+        expect(screen.getByRole("button", { name: "Continue Mine 1" }).props.accessibilityState.busy).toBe(false);
+      });
+
+      it("opens the page of the last chapter read when the list cannot be had", async () => {
+        withSource();
+        chapters.mockRejectedValue(new Error("Scraper unavailable"));
+        await renderLibrary();
+        await press();
+        await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/m/chapter-23/", expect.anything()));
+      });
+
+      it("opens the page of the last chapter read when the list has nothing after it", async () => {
+        withSource();
+        chapters.mockResolvedValue({ source: "mangaread", fetched_at: NOW, chapters: [entry(23), entry(22)] });
+        await renderLibrary();
+        await press();
+        await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/m/chapter-23/", expect.anything()));
+      });
+
+      it("opens the title when the list cannot be had and there is no saved page either", async () => {
+        withSource({ last_chapter_url: null });
+        chapters.mockRejectedValue(new Error("down"));
+        await renderLibrary();
+        await press();
+        await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: "/manga/[id]", params: { id: "1" } }));
+        expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+      });
+
+      it("gives up waiting after a few seconds and opens the last chapter's page", async () => {
+        withSource();
+        chapters.mockReturnValue(new Promise(() => {})); // never answers
+        await renderLibrary();
+        await press();
+        await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/m/chapter-23/", expect.anything()), { timeout: 4000 });
+        expect(screen.getByRole("button", { name: "Continue Mine 1" }).props.accessibilityState.busy).toBe(false);
+      });
+    });
+
+    it("takes two taps in the same moment as one", async () => {
+      list.mockResolvedValue([reading(1, { preferred_source_record: { id: 9 } as never, last_chapter_url: "https://x.test/m/chapter-23/" })]);
+      chapters.mockResolvedValue({ source: "mangaread", fetched_at: NOW, chapters: [{ name: "Chapter 24", url: "https://x.test/m/chapter-24/", number: 24 }] });
+      await renderLibrary();
+      const button = await screen.findByRole("button", { name: "Continue Mine 1" });
+      await act(async () => {
+        void fireEvent.press(button);
+        void fireEvent.press(button);
+      });
+      await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(1));
+      expect(chapters).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes a second tap once the first has finished", async () => {
+      list.mockResolvedValue([reading(1, { preferred_source_record: { id: 9 } as never, last_chapter_url: "https://x.test/m/chapter-23/" })]);
+      chapters.mockResolvedValue({ source: "mangaread", fetched_at: NOW, chapters: [{ name: "Chapter 24", url: "https://x.test/m/chapter-24/", number: 24 }] });
+      await renderLibrary();
+      await fireEvent.press(await screen.findByRole("button", { name: "Continue Mine 1" }));
+      await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Continue Mine 1" }).props.accessibilityState.disabled).toBe(false));
+      await fireEvent.press(screen.getByRole("button", { name: "Continue Mine 1" }));
+      await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(2));
     });
 
     it("opens the title when there is no link to open", async () => {

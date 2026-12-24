@@ -27,6 +27,8 @@ export interface ContinueCard {
   toGo: number;
   /** The page of the last chapter read, where the site's own "next" button leads on; null when there is no trustworthy link. */
   url: string | null;
+  /** The title has a source site, so its chapter list can be asked for to find the next chapter's own page. */
+  hasSource: boolean;
 }
 
 /** The most titles offered to continue; the banner is a few cards, not the library. */
@@ -34,8 +36,8 @@ export const MAX_CONTINUE = 3;
 
 /**
  * The titles to offer "continue reading" for: ones being read (status Reading), already started, with chapters still to read,
- * most recently touched first. There is no link to the next chapter (the site is only asked for the newest and the first), so
- * the card names the chapter and opens the page of the last one read. Titles not started, or caught up, are left out.
+ * most recently touched first. The card names the next chapter; opening it asks for the title's chapter list to find that
+ * chapter's own page, and falls back to the page of the last chapter read when the list cannot be had. Titles not started, or caught up, are left out.
  */
 export function continueCards(items: TrackedManga[], max = MAX_CONTINUE): ContinueCard[] {
   const cards: { card: ContinueCard; touched: number }[] = [];
@@ -53,6 +55,7 @@ export function continueCards(items: TrackedManga[], max = MAX_CONTINUE): Contin
         next: Math.floor(read) + 1,
         toGo: behind,
         url: savedChapterUrl(item),
+        hasSource: item.preferred_source_record !== null,
       },
       touched: Date.parse(item.updated_at) || 0,
     });

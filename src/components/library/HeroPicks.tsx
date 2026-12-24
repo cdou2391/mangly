@@ -45,7 +45,7 @@ function Fallback({ onSearch }: { onSearch: () => void }) {
 /**
  * The top of the Library: a full-width banner of recommended titles, one page per title, swiped sideways. Each page is the
  * cover edge to edge with the title inside it, a label (CONTINUE: a title being read, with the chapter to read next, shown
- * first; SIMILAR: like something in the library; POPULAR: followed by other readers) and a Track button (Continue on the first). With nothing to recommend it shows an invitation to search instead, but only once the picks
+ * first, and its button opens that chapter; SIMILAR: like something in the library; POPULAR: followed by other readers) and a Track button (Continue on the first). With nothing to recommend it shows an invitation to search instead, but only once the picks
  * have settled (`settled`): while they are still being asked for it shows nothing, so a banner is not swapped for another.
  *
  * Deliberately a plain paging ScrollView (no snapping arithmetic, no virtualized list): there are at most a dozen pages, and
@@ -60,6 +60,7 @@ export function HeroPicks({
   onSearch,
   resume = [],
   onResume,
+  resumingId = null,
 }: {
   picks: HomePick[];
   /** True once the picks have been answered (with titles, with none, or with an error) and not while they are loading. */
@@ -69,7 +70,9 @@ export function HeroPicks({
   onSearch: () => void;
   /** Titles being read, with the chapter to read next; shown before the recommendations. */
   resume?: ContinueCard[];
-  onResume?: (card: ContinueCard) => void;
+  onResume?: (card: ContinueCard) => void | Promise<void>;
+  /** The title whose next chapter is being looked up, if any: its button shows it is working. */
+  resumingId?: number | null;
 }) {
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
@@ -115,11 +118,13 @@ export function HeroPicks({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Continue ${card.title}`}
-                accessibilityHint={card.url ? "Opens the last chapter you read" : "Opens the title"}
-                onPress={() => onResume?.(card)}
-                style={({ pressed }) => [styles.track, pressed && { opacity: 0.75 }]}
+                accessibilityHint={card.hasSource ? "Opens the next chapter" : card.url ? "Opens the last chapter you read" : "Opens the title"}
+                accessibilityState={{ busy: resumingId === card.trackingId, disabled: resumingId !== null }}
+                disabled={resumingId !== null}
+                onPress={() => void onResume?.(card)}
+                style={({ pressed }) => [styles.track, (pressed || resumingId === card.trackingId) && { opacity: 0.75 }]}
               >
-                <Text style={styles.trackText}>{card.url ? "Continue" : "Open"}</Text>
+                {resumingId === card.trackingId ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.trackText}>{card.hasSource || card.url ? "Continue" : "Open"}</Text>}
               </Pressable>
             </View>
           </View>
