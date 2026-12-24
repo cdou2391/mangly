@@ -111,8 +111,13 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
-          gh release create "$TAG" release/* \
-            --repo "$REPO" \
-            --title "MangaPulse $TAG" \
-            --generate-notes \
-            --notes "Android APK (arm64-v8a and x86_64). Install it by opening the file on your phone and allowing installs from this source. Check the download against the .sha256 file if you like."
+          # A release made by hand in the GitHub UI creates the tag too, so it may already exist: then just attach the files.
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            gh release upload "$TAG" release/* --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" release/* \
+              --repo "$REPO" \
+              --title "MangaPulse $TAG" \
+              --generate-notes \
+              --notes "Android APK (arm64-v8a and x86_64). Install it by opening the file on your phone and allowing installs from this source. Check the download against the .sha256 file if you like."
+          fi
