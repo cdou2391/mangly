@@ -47,7 +47,6 @@ export default function Library() {
   const items = tracked.data;
   const picks = useHomePicks();
   const { states: followStates, follow } = useFollowPick();
-  const resume = useMemo(() => continueCards(items ?? []), [items]);
   // Opens the next chapter of a title being read: asks for the title's chapter list (kept for a while, so usually instant), finds the
   // chapter after the last one read and opens its page. If the list does not come in a few seconds, or has no such chapter, it opens
   // the page of the last chapter read instead (its own "next" button goes on from there), or the title. Never changes progress.
@@ -96,6 +95,9 @@ export default function Library() {
     setPageNo(1);
   };
   const fresh = useMemo(() => (recent.data ?? []).filter((c) => c.is_new).slice(0, 10), [recent.data]);
+  // What NEW FOR YOU shows is left out of Continue reading (the same chapter twice); until it is known, nothing is shown there, so a card
+  // does not appear and then vanish.
+  const resume = useMemo(() => (recent.isLoading ? [] : continueCards(items ?? [], undefined, fresh)), [items, fresh, recent.isLoading]);
   // Only claim "all caught up" once both lists have loaded and there is something being followed; never while loading or after an error.
   const caughtUp = recent.isSuccess && fresh.length === 0 && (items?.length ?? 0) > 0;
 

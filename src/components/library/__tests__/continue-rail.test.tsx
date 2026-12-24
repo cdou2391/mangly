@@ -16,9 +16,15 @@ it("has a heading, and a card for each title with the next chapter and how many 
   expect(screen.getByText("CONTINUE READING")).toBeTruthy();
   expect(screen.getByText("Reading 1")).toBeTruthy();
   expect(screen.getAllByText("Next up: Ch. 24")).toHaveLength(1);
-  expect(screen.getByText("You're on Ch. 23 · 22 chapters to go")).toBeTruthy();
+  expect(screen.getByText("On Ch. 23 · 22 to go")).toBeTruthy();
   expect(screen.getByText("Next up: Ch. 4")).toBeTruthy();
-  expect(screen.getByText("You're on Ch. 3 · 1 chapter to go")).toBeTruthy();
+  expect(screen.getByText("On Ch. 3 · 1 to go")).toBeTruthy();
+});
+
+it("keeps the card's text short enough not to be cut off beside the play button", async () => {
+  await rail([card(1, { read: 1163.5, toGo: 1000, next: 1164 })]); // the longest realistic numbers
+  const lines = screen.getAllByText(/^(Next up|On Ch\.)/).map((n) => String(n.props.children));
+  expect(lines.every((l) => l.length <= 26)).toBe(true);
 });
 
 it("reports the card that is tapped", async () => {

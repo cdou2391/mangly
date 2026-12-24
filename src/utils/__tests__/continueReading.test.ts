@@ -1,5 +1,5 @@
-import type { TrackedManga } from "@/api/types";
-import { continueCards, nextLine, savedChapterUrl, toGoLine } from "../continueReading";
+import type { RecentChapter, TrackedManga } from "@/api/types";
+import { continueCards, nextLine, savedChapterUrl, shortToGoLine, toGoLine } from "../continueReading";
 
 const item = (id: number, over: Partial<TrackedManga> = {}, latest: string | null = "45"): TrackedManga =>
   ({
@@ -27,6 +27,7 @@ describe("continueCards", () => {
     expect(card).toEqual({ trackingId: 1, title: "Title 1", coverUrl: "c.jpg", read: 23, next: 24, toGo: 22, url: "https://x.test/m/chapter-23/", hasSource: false });
     expect(nextLine(card)).toBe("Next up: Ch. 24");
     expect(toGoLine(card)).toBe("You're on Ch. 23 · 22 chapters to go");
+    expect(shortToGoLine(card)).toBe("On Ch. 23 · 22 to go"); // short enough to sit beside the play button without being cut off
   });
 
   it("counts a half chapter as the one before it", () => {
@@ -61,6 +62,33 @@ describe("continueCards", () => {
     const many = Array.from({ length: 8 }, (_, i) => item(i + 1, { updated_at: `2026-10-0${i + 1}T00:00:00Z` }));
     expect(continueCards(many).map((c) => c.trackingId)).toEqual([8, 7, 6, 5, 4, 3]);
     expect(continueCards([item(1), item(2)], 1)).toHaveLength(1);
+  });
+
+  describe("not showing a chapter twice", () => {
+    const fresh = (trackingId: number): RecentChapter => ({ tracking_id: trackingId, manga_id: trackingId, manga_title: "T", manga_cover_url: null, chapter: "Chapter 45", chapter_url: null, chapter_at: null, source: "mangaread", is_new: true });
+
+    it("leaves out a title whose only unread chapter is the one NEW FOR YOU already shows", () => {
+      const cards = continueCards([item(1, { last_chapter_read: "44" }), item(2, { last_chapter_read: "44" })], undefined, [fresh(1)]);
+      expect(cards.map((c) => c.trackingId)).toEqual([2]);
+    });
+
+    it("keeps a title that is further behind: its next chapter is not the new one", () => {
+      expect(continueCards([item(1, { last_chapter_read: "40" })], undefined, [fresh(1)]).map((c) => c.trackingId)).toEqual([1]);
+    });
+
+    it("keeps a title with no new chapter even when it is one behind", () => {
+      expect(continueCards([item(1, { last_chapter_read: "44" })], undefined, [fresh(2)]).map((c) => c.trackingId)).toEqual([1]);
+    });
+
+    it("still fills the rail from the titles left, not just what was left after cutting", () => {
+      const many = Array.from({ length: 8 }, (_, i) => item(i + 1, { last_chapter_read: "44", updated_at: `2026-10-0${i + 1}T00:00:00Z` }));
+      const cards = continueCards(many, 3, [fresh(8), fresh(7)]); // the two newest are shown as new, so the next three are
+      expect(cards.map((c) => c.trackingId)).toEqual([6, 5, 4]);
+    });
+
+    it("takes no list as nothing shown as new", () => {
+      expect(continueCards([item(1, { last_chapter_read: "44" })])).toHaveLength(1);
+    });
   });
 
   it("says whether the title has a source site to look the next chapter up on", () => {

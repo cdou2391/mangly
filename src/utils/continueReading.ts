@@ -1,4 +1,4 @@
-import type { TrackedManga } from "@/api/types";
+import type { RecentChapter, TrackedManga } from "@/api/types";
 import { formatChapter, parseChapter, urlChapter } from "./chapters";
 import { unreadOf } from "./library";
 
@@ -38,14 +38,17 @@ export const MAX_CONTINUE = 6;
  * The titles to offer "continue reading" for: ones being read (status Reading), already started, with chapters still to read,
  * most recently touched first. The card names the next chapter; opening it asks for the title's chapter list to find that
  * chapter's own page, and falls back to the page of the last chapter read when the list cannot be had. Titles not started, or caught up, are left out.
+ * A title whose next chapter is the one NEW FOR YOU already shows (`shownAsNew`) is left out too: the same chapter should not be on the
+ * screen twice. When more than one chapter is left, the two cards name different chapters (the next unread, the newest), so both stay.
  */
-export function continueCards(items: TrackedManga[], max = MAX_CONTINUE): ContinueCard[] {
+export function continueCards(items: TrackedManga[], max = MAX_CONTINUE, shownAsNew: RecentChapter[] = []): ContinueCard[] {
   const cards: { card: ContinueCard; touched: number }[] = [];
   for (const item of items) {
     if (item.reading_status !== "reading") continue;
     const read = parseChapter(item.last_chapter_read);
     const behind = unreadOf(item);
     if (read === null || read <= 0 || behind === null || behind <= 0) continue;
+    if (behind === 1 && shownAsNew.some((c) => c.tracking_id === item.id)) continue; // its one unread chapter is the new one
     cards.push({
       card: {
         trackingId: item.id,
@@ -69,3 +72,5 @@ export function continueCards(items: TrackedManga[], max = MAX_CONTINUE): Contin
 /** "Chapter 24 is next" and "22 chapters to go" for the lines on a card. */
 export const nextLine = (c: ContinueCard) => `Next up: Ch. ${formatChapter(c.next)}`;
 export const toGoLine = (c: ContinueCard) => `You're on Ch. ${formatChapter(c.read)} · ${c.toGo} ${c.toGo === 1 ? "chapter" : "chapters"} to go`;
+/** The same, short enough for a card with a button beside it: "On Ch. 163 · 1 to go". */
+export const shortToGoLine = (c: ContinueCard) => `On Ch. ${formatChapter(c.read)} · ${c.toGo} to go`;

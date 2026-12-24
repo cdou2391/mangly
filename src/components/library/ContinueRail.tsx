@@ -1,7 +1,7 @@
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Cover } from "@/components/Cover";
-import { nextLine, toGoLine, type ContinueCard } from "@/utils/continueReading";
+import { nextLine, shortToGoLine, type ContinueCard } from "@/utils/continueReading";
 import { palette } from "@/theme";
 
 /** How far through a title a card is, 0 to 1: the chapters read out of the chapters read plus the ones still to go. */
@@ -59,7 +59,7 @@ export function ContinueRail({
                   {nextLine(item)}
                 </Text>
                 <Text numberOfLines={1} style={styles.togo}>
-                  {toGoLine(item)}
+                  {shortToGoLine(item)}
                 </Text>
                 <View style={styles.track}>
                   <View testID={`continue-progress-${item.trackingId}`} style={[styles.fill, { width: `${Math.round(progressOf(item) * 100)}%` }]} />

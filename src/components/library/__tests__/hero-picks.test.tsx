@@ -430,6 +430,48 @@ describe("continue reading", () => {
       });
     });
 
+    describe("with new chapters", () => {
+      const newChapter = (trackingId: number, chapter: string) => ({ tracking_id: trackingId, manga_id: trackingId, manga_title: `Mine ${trackingId}`, manga_cover_url: null, chapter, chapter_url: null, chapter_at: NOW, source: "mangaread", is_new: true });
+
+      it("shows a chapter once: a title whose only unread chapter is the new one is in NEW FOR YOU, not also in Continue reading", async () => {
+        list.mockResolvedValue([reading(1, { last_chapter_read: "23", manga: { ...mine(1).manga, latest_chapter: "24" } as never })]);
+        (trackingApi.recentChapters as jest.Mock).mockResolvedValue([newChapter(1, "24")]);
+        await renderLibrary();
+        expect(await screen.findByRole("button", { name: /^Mine 1, Ch\. 24, new/ })).toBeTruthy(); // the NEW FOR YOU card
+        expect(screen.queryByRole("button", { name: "Continue Mine 1" })).toBeNull();
+        expect(screen.queryByText("CONTINUE READING")).toBeNull();
+      });
+
+      it("keeps both when the title is further behind: the next chapter to read is not the new one", async () => {
+        list.mockResolvedValue([reading(1, { manga: { ...mine(1).manga, latest_chapter: "30" } as never })]);
+        (trackingApi.recentChapters as jest.Mock).mockResolvedValue([newChapter(1, "30")]);
+        await renderLibrary();
+        expect(await screen.findByRole("button", { name: "Continue Mine 1" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: /^Mine 1, Ch\. 30, new/ })).toBeTruthy();
+      });
+
+      it("keeps the title in Continue reading when its one new chapter is for another title", async () => {
+        list.mockResolvedValue([reading(1, { manga: { ...mine(1).manga, latest_chapter: "24" } as never }), mine(2)]);
+        (trackingApi.recentChapters as jest.Mock).mockResolvedValue([newChapter(2, "2")]);
+        await renderLibrary();
+        expect(await screen.findByRole("button", { name: "Continue Mine 1" })).toBeTruthy();
+      });
+
+      it("waits for the new chapters before showing Continue reading, so a card does not appear and then vanish", async () => {
+        list.mockResolvedValue([reading(1, { manga: { ...mine(1).manga, latest_chapter: "24" } as never })]);
+        let arrive!: (value: unknown) => void;
+        (trackingApi.recentChapters as jest.Mock).mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+        try {
+          await renderLibrary();
+          await screen.findByText("Mine 1"); // the library row is there
+          expect(screen.queryByRole("button", { name: "Continue Mine 1" })).toBeNull();
+        } finally {
+          await act(async () => arrive([]));
+        }
+        expect(await screen.findByRole("button", { name: "Continue Mine 1" })).toBeTruthy();
+      });
+    });
+
     it("takes two taps in the same moment as one", async () => {
       list.mockResolvedValue([reading(1, { preferred_source_record: { id: 9 } as never, last_chapter_url: "https://x.test/m/chapter-23/" })]);
       chapters.mockResolvedValue({ source: "mangaread", fetched_at: NOW, chapters: [{ name: "Chapter 24", url: "https://x.test/m/chapter-24/", number: 24 }] });
