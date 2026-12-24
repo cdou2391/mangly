@@ -18,6 +18,7 @@ import { chapterToStore, formatChapter, parseChapter, readProgress, shortChapter
 import { savedChapterUrl } from "@/utils/continueReading";
 import { sourceName } from "@/utils/sources";
 import { palette } from "@/theme";
+import { slopFor } from "@/utils/touch";
 
 const STATUSES: { key: ReadingStatus; label: string }[] = [
   { key: "reading", label: "Reading" },
@@ -298,6 +299,7 @@ export default function MangaDetail() {
                     accessibilityState={{ selected: on }}
                     disabled={update.isPending}
                     onPress={() => !on && update.mutate({ reading_status: s.key })}
+                    hitSlop={slopFor(38)}
                     style={[styles.chip, on && styles.chipOn]}
                   >
                     <Text style={[styles.chipText, on && styles.chipTextOn]}>{s.label}</Text>
@@ -401,7 +403,7 @@ const styles = StyleSheet.create({
   pillText: { color: "#C8C8CC", fontSize: 12, fontWeight: "700" },
   progressCard: { borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)", padding: 16 },
   progressRow: { flexDirection: "row", justifyContent: "space-between" },
-  progressLabel: { color: palette.faint, fontSize: 11, fontWeight: "800", letterSpacing: 1.8 },
+  progressLabel: { color: palette.subtle, fontSize: 12, fontWeight: "800", letterSpacing: 1.8 },
   progressValue: { color: palette.text, fontSize: 17, fontWeight: "800", marginTop: 4 },
   track: { height: 5, borderRadius: 3, backgroundColor: "#262626", marginTop: 14, overflow: "hidden" },
   fill: { height: "100%", borderRadius: 3, backgroundColor: palette.primary },
@@ -412,16 +414,16 @@ const styles = StyleSheet.create({
   readRow: { flexDirection: "row", gap: 10 },
   readFirst: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", backgroundColor: palette.card },
   readFirstText: { color: palette.text, fontSize: 15, fontWeight: "800" },
-  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, height: 52, borderRadius: 14, backgroundColor: palette.primary },
+  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, height: 52, borderRadius: 14, backgroundColor: palette.primaryFill },
   primaryText: { color: "#fff", fontSize: 16, fontWeight: "800" },
   secondary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, height: 50, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", backgroundColor: palette.card, marginTop: -8 },
   secondaryText: { color: palette.text, fontSize: 15, fontWeight: "700" },
-  sectionLabel: { color: palette.primary, fontSize: 11.5, fontWeight: "800", letterSpacing: 2.4, marginBottom: 10 },
+  sectionLabel: { color: palette.muted, fontSize: 12, fontWeight: "800", letterSpacing: 2, marginBottom: 10 },
   summary: { color: "#D7D7DA", fontSize: 15, lineHeight: 22 },
   more: { color: palette.primary, fontSize: 14, fontWeight: "700", marginTop: 8 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { height: 38, paddingHorizontal: 16, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
-  chipOn: { backgroundColor: palette.primary, borderColor: palette.primary },
+  chipOn: { backgroundColor: palette.primaryFill, borderColor: palette.primaryFill },
   chipText: { color: "#C8C8CC", fontSize: 14, fontWeight: "700" },
   chipTextOn: { color: "#fff" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)" },

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { palette } from "@/theme";
+import { slopFor } from "@/utils/touch";
 
 export type FeedFilterKey = "all" | "new";
 
@@ -25,6 +26,7 @@ export function FeedFilter({
             accessibilityState={{ selected: on }}
             accessibilityLabel={`${label}, ${counts[key]}`}
             onPress={() => onChange(key)}
+            hitSlop={slopFor(34)}
             style={[styles.chip, on && styles.chipOn]}
           >
             <Text style={[styles.label, on && styles.labelOn]}>{label}</Text>
@@ -39,9 +41,9 @@ export function FeedFilter({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 8, paddingHorizontal: 20, marginBottom: 6 },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
-  chipOn: { backgroundColor: palette.primary, borderColor: palette.primary },
+  chipOn: { backgroundColor: palette.primaryFill, borderColor: palette.primaryFill },
   label: { color: "#C8C8CC", fontSize: 13, fontWeight: "700" },
   labelOn: { color: "#fff" },
-  count: { color: palette.faint, fontSize: 13, fontWeight: "700" },
+  count: { color: palette.subtle, fontSize: 13, fontWeight: "700" },
   countOn: { color: "rgba(255,255,255,0.8)" },
 });

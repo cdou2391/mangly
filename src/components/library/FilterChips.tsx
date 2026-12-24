@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { FILTERS, type LibraryFilter } from "@/utils/library";
 import { palette } from "@/theme";
+import { slopFor } from "@/utils/touch";
 
 export function FilterChips({
   value,
@@ -34,6 +35,7 @@ export function FilterChips({
             accessibilityState={{ selected: on }}
             accessibilityLabel={`${f.label}, ${counts[f.key]}`}
             onPress={() => onChange(f.key)}
+            hitSlop={slopFor(34)}
             style={[styles.chip, on && styles.chipOn]}
           >
             <Text style={[styles.label, on && styles.labelOn]}>{f.label}</Text>
@@ -47,6 +49,7 @@ export function FilterChips({
           accessibilityState={{ selected: unreadOnly }}
           accessibilityLabel={`Unread only, ${unreadCount}`}
           onPress={onToggleUnread}
+          hitSlop={slopFor(34)}
           style={[styles.chip, styles.unread, unreadOnly && styles.chipOn]}
         >
           <Text style={[styles.label, unreadOnly && styles.labelOn]}>Unread</Text>
@@ -61,9 +64,9 @@ const styles = StyleSheet.create({
   row: { paddingHorizontal: 20, gap: 8 },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
   unread: { marginLeft: 6 },
-  chipOn: { backgroundColor: palette.primary, borderColor: palette.primary },
+  chipOn: { backgroundColor: palette.primaryFill, borderColor: palette.primaryFill },
   label: { color: "#C8C8CC", fontSize: 13, fontWeight: "700" },
   labelOn: { color: "#fff" },
-  count: { color: palette.faint, fontSize: 13, fontWeight: "700" },
+  count: { color: palette.subtle, fontSize: 13, fontWeight: "700" },
   countOn: { color: "rgba(255,255,255,0.8)" },
 });

@@ -29,7 +29,7 @@ export function SearchBar({
         onBlur={() => setFocused(false)}
         accessibilityLabel="Search for a title"
         placeholder="Search manga by title"
-        placeholderTextColor={palette.faint}
+        placeholderTextColor={palette.subtle}
         returnKeyType="search"
         autoCapitalize="none"
         autoCorrect={false}
@@ -61,6 +61,6 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 10, height: 54, marginHorizontal: 20, paddingLeft: 16, paddingRight: 8, borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
   focused: { borderColor: palette.primary },
   input: { flex: 1, color: palette.text, fontSize: 16, paddingVertical: 0, height: "100%" },
-  go: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: palette.primary },
+  go: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: palette.primaryFill },
   goOff: { backgroundColor: palette.raised },
 });

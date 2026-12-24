@@ -206,7 +206,7 @@ export default function Settings() {
 const styles = StyleSheet.create({
   content: { paddingBottom: 40 },
   body: { paddingHorizontal: 20, gap: 26 },
-  section: { color: palette.primary, fontSize: 11.5, fontWeight: "800", letterSpacing: 2.4, marginBottom: 10 },
+  section: { color: palette.muted, fontSize: 12, fontWeight: "800", letterSpacing: 2, marginBottom: 10 },
   link: { marginTop: 10, borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)", overflow: "hidden" },
   failed: { flexDirection: "row", alignItems: "center", gap: 10, padding: 16, borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,42,42,0.35)" },
   failedText: { flex: 1, color: "#D7D7DA", fontSize: 14, lineHeight: 19 },

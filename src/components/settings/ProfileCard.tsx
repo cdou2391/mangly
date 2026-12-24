@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
   name: { color: palette.text, fontSize: 19, fontWeight: "800", letterSpacing: -0.3 },
   email: { color: palette.muted, fontSize: 13.5, marginTop: 2 },
   meta: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
-  badge: { backgroundColor: palette.primary, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2 },
-  badgeText: { color: "#fff", fontSize: 10, fontWeight: "800", letterSpacing: 0.6 },
-  since: { color: palette.faint, fontSize: 12.5 },
+  badge: { backgroundColor: palette.primaryFill, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2 },
+  badgeText: { color: "#fff", fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
+  since: { color: palette.subtle, fontSize: 12.5 },
 });

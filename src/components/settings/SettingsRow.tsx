@@ -114,12 +114,12 @@ export function SettingsGroup({ title, children }: { title: string; children: Re
 }
 
 const styles = StyleSheet.create({
-  title: { color: palette.primary, fontSize: 11.5, fontWeight: "800", letterSpacing: 2.4, marginBottom: 10 },
+  title: { color: palette.muted, fontSize: 12, fontWeight: "800", letterSpacing: 2, marginBottom: 10 },
   card: { borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)", overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", gap: 13, minHeight: 56, paddingHorizontal: 14 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.1)" },
   icon: { width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: palette.raised },
   label: { flex: 1, color: palette.text, fontSize: 15.5, fontWeight: "600" },
   value: { color: palette.muted, fontSize: 14.5 },
-  hint: { color: palette.faint, fontSize: 12.5, marginTop: 2 },
+  hint: { color: palette.subtle, fontSize: 12.5, marginTop: 2 },
 });

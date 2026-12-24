@@ -5,6 +5,7 @@ import type { TrackState } from "@/hooks/useTrackTitle";
 import { sourceName } from "@/utils/sources";
 import type { TitleGroup } from "@/utils/search";
 import { palette } from "@/theme";
+import { slopFor } from "@/utils/touch";
 
 const statusLabel = (s: string | null) => (s && s !== "unknown" ? s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : null);
 
@@ -77,6 +78,7 @@ export function ResultCard({
             accessibilityState={{ busy: adding, disabled: adding }}
             disabled={adding}
             onPress={onTrack}
+            hitSlop={slopFor(38)}
             style={({ pressed }) => [styles.track, adding && styles.trackBusy, pressed && { opacity: 0.85 }]}
           >
             {adding ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name={failed ? "refresh" : "add"} size={18} color="#fff" />}
@@ -103,9 +105,9 @@ const styles = StyleSheet.create({
   meta: { color: palette.muted, fontSize: 12.5, marginTop: 4 },
   sites: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 9 },
   site: { borderRadius: 7, borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", paddingHorizontal: 7, paddingVertical: 2 },
-  siteText: { color: "#B8B8BD", fontSize: 11, fontWeight: "700" },
+  siteText: { color: "#B8B8BD", fontSize: 12, fontWeight: "700" },
   action: { paddingLeft: 10 },
-  track: { flexDirection: "row", alignItems: "center", gap: 5, height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: palette.primary },
+  track: { flexDirection: "row", alignItems: "center", gap: 5, height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: palette.primaryFill },
   trackBusy: { backgroundColor: palette.primaryDeep },
   trackText: { color: "#fff", fontSize: 13.5, fontWeight: "800" },
   inLibrary: { flexDirection: "row", alignItems: "center", gap: 5, height: 38, paddingHorizontal: 4 },

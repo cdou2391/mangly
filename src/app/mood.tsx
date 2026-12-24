@@ -86,7 +86,7 @@ export default function Mood() {
           editable={!ask.isPending}
           maxLength={CONTEXT_MAX}
           placeholder='Anything else? e.g. "something short"'
-          placeholderTextColor={palette.faint}
+          placeholderTextColor={palette.subtle}
           returnKeyType="go"
           onSubmitEditing={submit}
           style={styles.input}
@@ -145,12 +145,12 @@ const styles = StyleSheet.create({
   tileText: { color: "#D7D7DA", fontSize: 15, fontWeight: "700" },
   tileTextOn: { color: palette.text },
   input: { height: 50, borderRadius: 14, paddingHorizontal: 14, color: palette.text, fontSize: 15.5, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
-  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, height: 52, borderRadius: 14, backgroundColor: palette.primary },
+  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, height: 52, borderRadius: 14, backgroundColor: palette.primaryFill },
   primaryOff: { backgroundColor: palette.primaryDeep, opacity: 0.5 },
   primaryText: { color: "#fff", fontSize: 16, fontWeight: "800" },
   wait: { color: palette.muted, fontSize: 13, textAlign: "center", marginTop: -8 },
   error: { color: palette.danger, fontSize: 14, lineHeight: 20, textAlign: "center" },
   analysis: { padding: 16, borderRadius: 16, backgroundColor: "rgba(255,42,42,0.08)", borderWidth: 1, borderColor: "rgba(255,42,42,0.25)" },
   analysisText: { color: "#E6E6E8", fontSize: 14.5, lineHeight: 21 },
-  powered: { color: palette.faint, fontSize: 12, textAlign: "center", lineHeight: 17 },
+  powered: { color: palette.subtle, fontSize: 12, textAlign: "center", lineHeight: 17 },
 });

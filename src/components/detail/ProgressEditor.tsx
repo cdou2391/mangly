@@ -55,7 +55,7 @@ export function ProgressEditor({
           editable={!busy}
           keyboardType="decimal-pad"
           placeholder="0"
-          placeholderTextColor={palette.faint}
+          placeholderTextColor={palette.subtle}
           maxLength={String(MAX_CHAPTER).length + 3}
           selectTextOnFocus
           style={[styles.input, focused && styles.focused, invalid && styles.invalid]}
@@ -75,9 +75,9 @@ export function ProgressEditor({
           accessibilityState={{ disabled: !changed || busy, busy }}
           disabled={!changed || busy}
           onPress={() => value !== null && onSave(value)}
-          style={({ pressed }) => [styles.save, (!changed || busy) && styles.saveOff, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [styles.save, !changed && !busy && styles.saveOff, busy && { opacity: 0.7 }, pressed && { opacity: 0.85 }]}
         >
-          {busy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveText}>Save</Text>}
+          {busy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[styles.saveText, !changed && styles.saveTextOff]}>Save</Text>}
         </Pressable>
       </View>
       {invalid ? (
@@ -90,15 +90,17 @@ export function ProgressEditor({
 }
 
 const styles = StyleSheet.create({
-  label: { color: palette.faint, fontSize: 11, fontWeight: "800", letterSpacing: 1.8, marginBottom: 10 },
+  label: { color: palette.subtle, fontSize: 12, fontWeight: "800", letterSpacing: 1.8, marginBottom: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   step: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: palette.raised, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
   stepOff: { opacity: 0.4 },
   input: { flex: 1, height: 44, borderRadius: 12, textAlign: "center", color: palette.text, fontSize: 17, fontWeight: "800", paddingVertical: 0, backgroundColor: palette.raised, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
   focused: { borderColor: palette.primary },
   invalid: { borderColor: palette.danger },
-  save: { minWidth: 66, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: palette.primary, paddingHorizontal: 14 },
-  saveOff: { backgroundColor: palette.primaryDeep, opacity: 0.45 },
+  save: { minWidth: 66, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: palette.primaryFill, paddingHorizontal: 14 },
+  // Nothing to save yet: a quiet neutral button, not a dim red one that looks broken.
+  saveOff: { backgroundColor: palette.raised, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
+  saveTextOff: { color: palette.subtle },
   saveText: { color: "#fff", fontSize: 14.5, fontWeight: "800" },
   hint: { color: palette.danger, fontSize: 12.5, marginTop: 8 },
 });

@@ -7,6 +7,7 @@ import * as WebBrowser from "expo-web-browser";
 import { BROWSER_OPTIONS } from "@/utils/browser";
 import MangaDetail from "@/app/manga/[id]";
 import { trackingApi } from "@/api/endpoints";
+import { palette } from "@/theme";
 import { ApiError } from "@/api/client";
 import type { TrackedManga } from "@/api/types";
 
@@ -91,6 +92,13 @@ describe("the page", () => {
     await renderDetail();
     expect(await screen.findByText("Not in your library")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+  });
+
+  it("lets every reading-status chip be tapped over at least 44 points", async () => {
+    await renderDetail();
+    const chip = await screen.findByRole("button", { name: "Plan to read" });
+    const slop = chip.props.hitSlop as { top: number; bottom: number };
+    expect(38 + slop.top + slop.bottom).toBeGreaterThanOrEqual(44);
   });
 
   it("shows the title's tags, in the order the site lists them", async () => {
@@ -267,6 +275,32 @@ describe("setting the chapter by hand", () => {
     await open();
     expect(field().props.value).toBe("698");
     expect(save().props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("shows Save as a quiet neutral button while there is nothing to save, and in the brand red once there is", async () => {
+    await open();
+    const look = () => StyleSheet.flatten(save().props.style);
+    expect(look().backgroundColor).toBe(palette.raised);
+    expect(StyleSheet.flatten(within(save()).getByText("Save").props.style).color).toBe(palette.subtle);
+    await fireEvent.press(screen.getByRole("button", { name: "Next chapter" }));
+    expect(look().backgroundColor).toBe(palette.primaryFill);
+    expect(StyleSheet.flatten(within(save()).getByText("Save").props.style).color).toBe("#fff");
+  });
+
+  it("keeps Save in the brand red, slightly dimmed, while it is saving, not the quiet grey", async () => {
+    let finish!: () => void;
+    update.mockReturnValue(new Promise((resolve) => (finish = () => resolve({}))));
+    try {
+      await open();
+      await fireEvent.press(screen.getByRole("button", { name: "Next chapter" }));
+      await fireEvent.press(save());
+      await waitFor(() => expect(save().props.accessibilityState.busy).toBe(true));
+      const look = StyleSheet.flatten(save().props.style);
+      expect(look.backgroundColor).toBe(palette.primaryFill);
+      expect(look.opacity).toBe(0.7);
+    } finally {
+      await act(async () => finish()); // never leave the save hanging, even when an assertion above fails
+    }
   });
 
   it("starts empty when you have not started, and the first step up is chapter 1", async () => {

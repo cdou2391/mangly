@@ -35,12 +35,12 @@ export default function TabsLayout() {
           // Switching tabs slides the screens a little and fades them, instead of swapping them.
           animation: "shift",
           tabBarActiveTintColor: "#FFFFFF",
-          tabBarInactiveTintColor: "#76767C",
+          tabBarInactiveTintColor: palette.subtle,
           // Explicit height: icon + label need room, and the system navigation bar inset has to be added by hand.
           tabBarStyle: { backgroundColor: palette.bg, borderTopColor: "rgba(255,255,255,0.09)", borderTopWidth: StyleSheet.hairlineWidth, height: 64 + insets.bottom, paddingBottom: insets.bottom + 6, paddingTop: 8 },
           tabBarItemStyle: { paddingTop: 0 },
-          tabBarLabelStyle: { fontSize: 10.5, fontWeight: "600", letterSpacing: 0.2 },
-          tabBarBadgeStyle: { backgroundColor: palette.primary, color: "#fff", fontSize: 10, fontWeight: "800", borderWidth: 2, borderColor: palette.bg },
+          tabBarLabelStyle: { fontSize: 12, fontWeight: "600", letterSpacing: 0.2 },
+          tabBarBadgeStyle: { backgroundColor: palette.primaryFill, color: "#fff", fontSize: 12, fontWeight: "800", borderWidth: 2, borderColor: palette.bg },
         }}
       >
         <Tabs.Screen name="library" options={{ title: "Library", tabBarIcon: icon("library") }} />

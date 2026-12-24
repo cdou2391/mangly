@@ -88,15 +88,15 @@ export function NewRail({
 
 const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 20, marginBottom: 12 },
-  label: { color: palette.primary, fontSize: 11.5, fontWeight: "800", letterSpacing: 2.4 },
+  label: { color: palette.primary, fontSize: 12, fontWeight: "800", letterSpacing: 2 },
   seeAll: { color: "#A0A0A6", fontSize: 13, fontWeight: "600" },
   caughtUp: { flexDirection: "row", alignItems: "center", gap: 14, marginHorizontal: 20, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card },
   face: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: palette.primaryDeep, backgroundColor: "rgba(255,42,42,0.1)" },
   caughtTitle: { color: palette.text, fontSize: 16, fontWeight: "800", letterSpacing: -0.2 },
   caughtHint: { color: palette.muted, fontSize: 13, lineHeight: 18, marginTop: 3 },
   card: { width: 138, height: 222, borderRadius: 14, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.1)", backgroundColor: palette.raised },
-  tag: { position: "absolute", top: 9, left: 9, backgroundColor: palette.primary, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3 },
-  tagText: { color: "#fff", fontSize: 10, fontWeight: "800", letterSpacing: 0.6 },
+  tag: { position: "absolute", top: 9, left: 9, backgroundColor: palette.primaryFill, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3 },
+  tagText: { color: "#fff", fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
   meta: { position: "absolute", left: 11, right: 11, bottom: 11 },
   title: { color: "#fff", fontSize: 14, fontWeight: "800", lineHeight: 16, letterSpacing: -0.2 },
   chapter: { color: "#D7D7DA", fontSize: 12, fontWeight: "600", marginTop: 3 },

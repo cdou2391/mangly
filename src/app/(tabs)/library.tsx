@@ -25,6 +25,7 @@ import { useUpdatesFeed } from "@/hooks/useUpdatesFeed";
 import { useWarmBrowser } from "@/hooks/useWarmBrowser";
 import { continueCards, type ContinueCard } from "@/utils/continueReading";
 import { fromRecent } from "@/utils/feed";
+import { slopFor } from "@/utils/touch";
 import { palette } from "@/theme";
 
 export default function Library() {
@@ -105,6 +106,7 @@ export default function Library() {
       accessibilityRole="button"
       accessibilityLabel={unreadCount > 0 ? `Updates, ${unreadCount} new` : "Updates"}
       onPress={() => router.navigate("/updates")}
+      hitSlop={slopFor(42, 42)}
       style={styles.bell}
     >
       <Ionicons name="notifications-outline" size={21} color={palette.text} />

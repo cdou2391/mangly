@@ -182,6 +182,17 @@ Under the progress bar on the title page, **I'M UP TO CHAPTER** is a number fiel
 
 "Remove from library" on a title's page asks first in the app's own `ConfirmDialog` (`components/ConfirmDialog.tsx`), not the system alert: a card centred over a dimmed backdrop with a trash badge, the title's cover, name and "You're on Ch. N", the reminder that updates stop and progress is deleted, and two buttons, **Keep it** (left) and **Remove** (right, in the alert colour). Only **Remove** deletes: a tap on the backdrop, Android's Back button or **Keep it** cancels, and a tap on the card itself does nothing. The same dialog is used for every confirmation: **Sign out** (Settings, and the "can't reach" screen; the cancel button reads *Stay signed in*), **Clear read alerts** and **Mark everything as read** (Updates; the last one is not destructive, so its button is red-brand rather than danger-red). The component is generic (title, message, icon, labels, `destructive`, children). Plain system alerts remain only for notices with a single OK (export failed, notifications blocked, "Alerts arriving late?").
 
+## Readability rules (colour, size, touch)
+
+Kept by tokens and guarded by tests (`src/__tests__/design-rules.test.ts`, `touch-targets.test.tsx`), so a later change cannot quietly undo them:
+
+- **Text colours:** `text`, `muted` and `subtle` are all at least 4.5:1 on the background, cards and raised surfaces. `subtle` (#82828A) is the quietest tier for labels, hints and placeholders. `faint` is under 4.5:1, so it is for icons, borders and disabled parts only, never for words.
+- **Red:** `primary` (#FF2A2A) is for red on a dark surface (text, icons, the tab indicator, progress). Anything with white text on a red fill (buttons, selected chips, NEW tags, the tab badge) uses `primaryFill` (#D92B2B, 4.8:1 with white; plain `primary` is 3.7:1).
+- **Text size:** nothing under 12. The one exception is the sign-in footer's decorative tagline (`AuthFooter`).
+- **Touch size:** a control shorter than 44 points keeps its look but is tapped over 44 (`slopFor` in `utils/touch.ts`, passed as `hitSlop`; chips grow up and down only, so they never reach into a neighbour). Controls already 44 or more, and ones that already had enough `hitSlop`, are left alone.
+- **Labels:** section headings (ABOUT, TAGS, READING STATUS, the Settings and Stats groups) are neutral grey, so red keeps its meaning: an action, something new, or a selection. "NEW FOR YOU" stays red because it flags unread chapters.
+- **Disabled Save:** with nothing to save, the progress Save button is a quiet neutral button, not a dim red one that looks broken; while saving it is the brand red, slightly dimmed.
+
 ## Tags on the title page
 
 The title page lists the title's tags (its genres, `manga.genres`, as MangaPulse stores them) as chips under a **TAGS** heading, above the summary. They arrive with the library list, so there is no extra request and they work offline. The section is left out when a title has none; blanks and repeats are skipped. Since MangaPulse normalises spellings across the two sites (see its README), the same tag reads the same whichever site the title came from, but titles added before that migration was deployed show the old spellings until it has run.

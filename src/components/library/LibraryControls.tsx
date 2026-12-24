@@ -34,7 +34,7 @@ export function LibraryControls({
           onBlur={() => setFocused(false)}
           accessibilityLabel="Search your library"
           placeholder="Search your library"
-          placeholderTextColor={palette.faint}
+          placeholderTextColor={palette.subtle}
           returnKeyType="search"
           autoCapitalize="none"
           autoCorrect={false}
@@ -94,10 +94,10 @@ const styles = StyleSheet.create({
   focused: { borderColor: palette.primary },
   input: { flex: 1, color: palette.text, fontSize: 15.5, paddingVertical: 0, height: "100%" },
   sort: { width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
-  sortActive: { backgroundColor: palette.primary, borderColor: palette.primary },
+  sortActive: { backgroundColor: palette.primaryFill, borderColor: palette.primaryFill },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
   sheet: { backgroundColor: palette.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 18, paddingBottom: 28, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" },
-  sheetTitle: { color: palette.primary, fontSize: 11.5, fontWeight: "800", letterSpacing: 2.4, paddingHorizontal: 22, marginBottom: 8 },
+  sheetTitle: { color: palette.muted, fontSize: 12, fontWeight: "800", letterSpacing: 2, paddingHorizontal: 22, marginBottom: 8 },
   option: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52, paddingHorizontal: 22 },
   optionText: { color: "#D7D7DA", fontSize: 16, fontWeight: "600" },
   optionOn: { color: palette.text, fontWeight: "800" },

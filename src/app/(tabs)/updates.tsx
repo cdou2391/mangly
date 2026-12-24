@@ -151,7 +151,7 @@ export default function Updates() {
 
 const styles = StyleSheet.create({
   cell: { paddingHorizontal: 20, marginBottom: 10 },
-  group: { color: palette.muted, fontSize: 11.5, fontWeight: "800", letterSpacing: 2.4, paddingHorizontal: 20, marginTop: 16, marginBottom: 10 },
+  group: { color: palette.muted, fontSize: 12, fontWeight: "800", letterSpacing: 2, paddingHorizontal: 20, marginTop: 16, marginBottom: 10 },
   markAll: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: "rgba(255,42,42,0.45)", backgroundColor: "rgba(255,42,42,0.08)" },
   actions: { flexDirection: "row", alignItems: "center", gap: 8 },
   clear: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", backgroundColor: palette.card },

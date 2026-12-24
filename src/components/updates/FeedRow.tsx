@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   title: { color: palette.text, fontSize: 16, fontWeight: "800", letterSpacing: -0.2 },
   detail: { color: "#B8B8BD", fontSize: 12.5, marginTop: 4 },
   meta: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
-  tag: { backgroundColor: palette.primary, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3 },
-  tagText: { color: "#fff", fontSize: 10, fontWeight: "800", letterSpacing: 0.6 },
+  tag: { backgroundColor: palette.primaryFill, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3 },
+  tagText: { color: "#fff", fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
   when: { color: palette.muted, fontSize: 12.5 },
 });

@@ -10,6 +10,7 @@ import { formatWhen } from "@/utils/feed";
 import type { TitleGroup } from "@/utils/search";
 import { sourceName } from "@/utils/sources";
 import { palette } from "@/theme";
+import { slopFor } from "@/utils/touch";
 
 const statusLabel = (s: string | null) => (s && s !== "unknown" ? s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : null);
 
@@ -98,6 +99,7 @@ export function PreviewSheet({
                             setPicked(c.source);
                             setExpanded(false);
                           }}
+                          hitSlop={slopFor(34)}
                           style={[styles.site, on && styles.siteOn]}
                         >
                           <Text style={[styles.siteText, on && styles.siteTextOn]}>{sourceName(c.source)}</Text>
@@ -200,10 +202,10 @@ const styles = StyleSheet.create({
   title: { color: palette.text, fontSize: 21, fontWeight: "800", letterSpacing: -0.4, lineHeight: 25 },
   meta: { color: palette.muted, fontSize: 13.5 },
   latest: { color: palette.primary, fontSize: 13.5, fontWeight: "700", marginTop: 2 },
-  from: { color: palette.faint, fontSize: 13 },
+  from: { color: palette.subtle, fontSize: 13 },
   sites: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   site: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: palette.raised, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
-  siteOn: { backgroundColor: palette.primary, borderColor: palette.primary },
+  siteOn: { backgroundColor: palette.primaryFill, borderColor: palette.primaryFill },
   siteText: { color: "#C8C8CC", fontSize: 13, fontWeight: "700" },
   siteTextOn: { color: "#fff" },
   loading: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
@@ -219,7 +221,7 @@ const styles = StyleSheet.create({
   more: { color: palette.primary, fontSize: 14, fontWeight: "700", marginTop: 8 },
   footer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 22, gap: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)" },
   error: { color: palette.danger, fontSize: 13, lineHeight: 18 },
-  track: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, borderRadius: 14, backgroundColor: palette.primary },
+  track: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, borderRadius: 14, backgroundColor: palette.primaryFill },
   trackBusy: { backgroundColor: palette.primaryDeep },
   trackText: { color: "#fff", fontSize: 16, fontWeight: "800" },
   inLibrary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, borderRadius: 14, borderWidth: 1, borderColor: "rgba(61,220,151,0.4)", backgroundColor: "rgba(61,220,151,0.07)" },
