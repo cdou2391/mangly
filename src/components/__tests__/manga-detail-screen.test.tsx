@@ -55,7 +55,7 @@ describe("the page", () => {
     expect(await screen.findByText("Naruto")).toBeTruthy();
     expect(screen.getByText("KISHIMOTO Masashi")).toBeTruthy();
     expect(screen.getByText("Ch. 698")).toBeTruthy();
-    expect(screen.getByText("Ch. 700.5")).toBeTruthy();
+    expect(screen.getByText("of Ch. 700.5")).toBeTruthy();
     expect(screen.getByText("MangaRead")).toBeTruthy();
     expect(screen.queryByText("Unknown")).toBeNull();
   });
@@ -94,25 +94,25 @@ describe("the page", () => {
     expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
   });
 
-  it("lets every reading-status chip be tapped over at least 44 points", async () => {
+  it("shows the reading status as one row that is easy to hit", async () => {
     await renderDetail();
-    const chip = await screen.findByRole("button", { name: "Plan to read" });
-    const slop = chip.props.hitSlop as { top: number; bottom: number };
-    expect(38 + slop.top + slop.bottom).toBeGreaterThanOrEqual(44);
+    const row = await screen.findByRole("button", { name: "Reading status: Reading" });
+    expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 
   it("shows the title's tags, in the order the site lists them", async () => {
     list.mockResolvedValue([item({}, { genres: ["Action", "Sci-Fi", "Shounen"] })]);
     await renderDetail();
     await screen.findByText("TAGS");
-    expect(screen.getByLabelText("Tags: Action, Sci-Fi, Shounen")).toBeTruthy();
-    for (const tag of ["Action", "Sci-Fi", "Shounen"]) expect(within(screen.getByLabelText(/^Tags:/)).getByText(tag)).toBeTruthy();
+    expect(screen.getAllByText(/^(Action|Sci-Fi|Shounen)$/).map((n) => n.props.children)).toEqual(["Action", "Sci-Fi", "Shounen"]);
+    expect(screen.getByLabelText("Sci-Fi")).toBeTruthy(); // each tag is read out on its own
   });
 
   it("shows a tag once, and skips blank ones", async () => {
     list.mockResolvedValue([item({}, { genres: ["Action", " Action ", "", "  ", "Drama"] })]);
     await renderDetail();
-    expect(await screen.findByLabelText("Tags: Action, Drama")).toBeTruthy();
+    await screen.findByText("TAGS");
+    expect(screen.getAllByText(/^(Action|Drama)$/).map((n) => n.props.children)).toEqual(["Action", "Drama"]);
   });
 
   it.each([[null], [[]], [["", "  "]]])("has no tags section for a title without tags (%j)", async (genres) => {
@@ -188,13 +188,13 @@ describe("reading from the start", () => {
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/latest", BROWSER_OPTIONS);
   });
 
-  it("shortens the two labels so they fit side by side, and keeps the full ones for a screen reader", async () => {
+  it("puts the latest chapter first for someone who is reading, with the first chapter as a quiet tile", async () => {
     withFirst(FIRST);
     await renderDetail();
     await screen.findByRole("button", { name: "Read first chapter" });
-    expect(screen.getByText("First chapter")).toBeTruthy();
-    expect(screen.getByText("Latest chapter")).toBeTruthy();
-    expect(screen.queryByText("Read latest chapter")).toBeNull();
+    expect(screen.getByText("First chapter")).toBeTruthy(); // the tile's short label; a screen reader gets "Read first chapter"
+    expect(screen.getByText("Read latest chapter")).toBeTruthy(); // the main button
+    expect(screen.queryByText("Latest chapter")).toBeNull(); // not also a tile
   });
 
   it("shows only the latest chapter, with its full label, until the server has the first chapter's link", async () => {
@@ -520,17 +520,38 @@ describe("going back to the chapter", () => {
 });
 
 describe("changing the title", () => {
-  it("sets the reading status, marking the current one", async () => {
+  const openStatuses = async () => fireEvent.press(await screen.findByRole("button", { name: /^Reading status:/ }));
+
+  it("sets the reading status from a list, marking the current one", async () => {
     await renderDetail();
-    expect((await screen.findByRole("button", { name: "Reading" })).props.accessibilityState.selected).toBe(true);
-    await fireEvent.press(screen.getByRole("button", { name: "Completed" }));
+    await openStatuses();
+    expect(screen.getByRole("radio", { name: "Reading" }).props.accessibilityState.checked).toBe(true);
+    expect(screen.getByRole("radio", { name: "Completed" }).props.accessibilityState.checked).toBe(false);
+    await fireEvent.press(screen.getByRole("radio", { name: "Completed" }));
     expect(update).toHaveBeenCalledWith(44, { reading_status: "completed" });
+    expect(screen.queryByRole("radio", { name: "Completed" })).toBeNull(); // choosing closes the list
   });
 
-  it("does nothing when the current status is pressed again", async () => {
+  it("does nothing when the current status is chosen again", async () => {
     await renderDetail();
-    await fireEvent.press(await screen.findByRole("button", { name: "Reading" }));
+    await openStatuses();
+    await fireEvent.press(screen.getByRole("radio", { name: "Reading" }));
     expect(update).not.toHaveBeenCalled();
+    expect(screen.queryByRole("radio", { name: "Reading" })).toBeNull();
+  });
+
+  it("closes the list with a tap outside it, changing nothing", async () => {
+    await renderDetail();
+    await openStatuses();
+    await fireEvent.press(screen.getByLabelText("Close reading status"));
+    expect(screen.queryByRole("radio", { name: "Reading" })).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("names the status it is on", async () => {
+    list.mockResolvedValue([item({ reading_status: "on_hold" })]);
+    await renderDetail();
+    expect(await screen.findByRole("button", { name: "Reading status: On hold" })).toBeTruthy();
   });
 
   it("turns alerts off and on with the switch", async () => {
@@ -543,14 +564,16 @@ describe("changing the title", () => {
   it("asks the user to try again later when the server cannot be reached", async () => {
     update.mockRejectedValue(new ApiError(0, "Can't reach MangaPulse. Check your connection and try again later."));
     await renderDetail();
-    await fireEvent.press(await screen.findByRole("button", { name: "Completed" }));
+    await openStatuses();
+    await fireEvent.press(screen.getByRole("radio", { name: "Completed" }));
     expect(await screen.findByText("Can't reach MangaPulse. Check your connection and try again later.")).toBeTruthy();
   });
 
   it("shows why a change failed", async () => {
     update.mockRejectedValue(new Error("Network error. Check your connection."));
     await renderDetail();
-    await fireEvent.press(await screen.findByRole("button", { name: "Completed" }));
+    await openStatuses();
+    await fireEvent.press(screen.getByRole("radio", { name: "Completed" }));
     expect(await screen.findByText("Network error. Check your connection.")).toBeTruthy();
   });
 });
@@ -792,5 +815,144 @@ describe("removing", () => {
     expect(dialog()).toBeNull();
     expect(router.back).not.toHaveBeenCalled();
     expect(screen.getByText("Naruto")).toBeTruthy();
+  });
+});
+
+describe("the way to read", () => {
+  const LINK = "https://x.test/naruto/chapter-698/";
+  const FIRST = "https://x.test/first";
+  const withLinks = (over: Partial<TrackedManga> = {}, first: string | null = FIRST) => {
+    const base = item(over);
+    list.mockResolvedValue([{ ...base, preferred_source_record: { ...base.preferred_source_record!, first_chapter: "Chapter 1", first_chapter_url: first } }]);
+  };
+  const open = (name: string | RegExp, role: "button" | "link" = "button") => screen.findByRole(role, { name });
+
+  it("makes Continue the one big action when there is a page to continue from, showing where you are", async () => {
+    withLinks({ last_chapter_url: LINK });
+    await renderDetail();
+    const main = await open("Continue reading");
+    expect(within(main).getByText("Ch. 698")).toBeTruthy();
+    await fireEvent.press(main);
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(LINK, BROWSER_OPTIONS);
+  });
+
+  it("keeps the first and latest chapters and the site as quiet tiles under it", async () => {
+    withLinks({ last_chapter_url: LINK });
+    await renderDetail();
+    await open("Continue reading");
+    expect(screen.getByText("First chapter")).toBeTruthy();
+    expect(screen.getByText("Latest chapter")).toBeTruthy();
+    expect(screen.getByText("Open site")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Read latest chapter" }));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/latest", BROWSER_OPTIONS);
+    await fireEvent.press(screen.getByRole("link", { name: "Open on MangaRead" }));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/naruto/", BROWSER_OPTIONS);
+  });
+
+  it("offers the first chapter as the big action to someone who has not started", async () => {
+    withLinks({ last_chapter_read: null });
+    await renderDetail();
+    await fireEvent.press(await open("Read first chapter"));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(FIRST, BROWSER_OPTIONS);
+    expect(screen.getByText("Latest chapter")).toBeTruthy(); // the latest is a tile
+  });
+
+  it("offers the latest chapter as the big action to someone reading with no page to continue from", async () => {
+    withLinks();
+    await renderDetail();
+    await open("Read latest chapter");
+    expect(screen.queryByRole("button", { name: "Continue reading" })).toBeNull();
+    expect(screen.getByText("First chapter")).toBeTruthy();
+  });
+
+  it("shows only the site when it is the one thing it can open", async () => {
+    list.mockResolvedValue([item({ preferred_source_record: { ...item().preferred_source_record!, latest_chapter_url: null }, manga: { ...item().manga, latest_chapter_url: null } as never })]);
+    await renderDetail();
+    expect(await open("Open on MangaRead", "link")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Read (first|latest) chapter|Continue reading)$/ })).toBeNull();
+  });
+
+  it("shows no way to read at all when there is nothing to open", async () => {
+    list.mockResolvedValue([item({ preferred_source_record: null, manga: { ...item().manga, latest_chapter_url: null } as never })]);
+    await renderDetail();
+    await screen.findByText("Naruto");
+    expect(screen.queryByRole("button", { name: /^(Read (first|latest) chapter|Continue reading)$/ })).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("shows a long way behind as a badge, and caught up when there is nothing to read", async () => {
+    list.mockResolvedValue([item({ last_chapter_read: "10" }, { latest_chapter: "223" })]);
+    await renderDetail();
+    expect(await screen.findByText("213 behind")).toBeTruthy();
+  });
+
+  it("says Not started for chapter 0, not Ch. 0", async () => {
+    list.mockResolvedValue([item({ last_chapter_read: "0" })]);
+    await renderDetail();
+    expect(await screen.findByText("Not started")).toBeTruthy();
+    expect(screen.queryByText("Ch. 0")).toBeNull();
+  });
+
+  it("says Caught up at the latest chapter, with no mark-as-read shortcut", async () => {
+    list.mockResolvedValue([item({ last_chapter_read: "700.5" })]);
+    await renderDetail();
+    expect(await screen.findByText("Caught up")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /as read$/ })).toBeNull();
+  });
+});
+
+describe("marking everything as read", () => {
+  const far = () => list.mockResolvedValue([item({ last_chapter_read: "10" }, { latest_chapter: "Chapter 223", latest_chapter_url: "https://x.test/223" })]);
+
+  it("marks a short catch-up straight away, without asking", async () => {
+    list.mockResolvedValue([item({ last_chapter_read: "698" }, { latest_chapter: "Chapter 700" })]);
+    await renderDetail();
+    await fireEvent.press(await screen.findByRole("button", { name: "Mark Ch. 700 as read" }));
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    expect(update).toHaveBeenCalledWith(44, { last_chapter_read: "700", last_chapter_url: "https://x.test/700.5" });
+  });
+
+  it("asks first before jumping a long way, saying how far", async () => {
+    far();
+    await renderDetail();
+    await fireEvent.press(await screen.findByRole("button", { name: "Mark Ch. 223 as read" }));
+    const dialog = within(screen.getByTestId("confirm-dialog"));
+    expect(dialog.getByText("Mark 213 chapters as read?")).toBeTruthy();
+    expect(dialog.getByText(/from Ch\. 10 to Ch\. 223/)).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("does nothing if the long jump is cancelled", async () => {
+    far();
+    await renderDetail();
+    await fireEvent.press(await screen.findByRole("button", { name: "Mark Ch. 223 as read" }));
+    await fireEvent.press(within(screen.getByTestId("confirm-dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("marks it once the long jump is confirmed", async () => {
+    far();
+    await renderDetail();
+    await fireEvent.press(await screen.findByRole("button", { name: "Mark Ch. 223 as read" }));
+    await fireEvent.press(within(screen.getByTestId("confirm-dialog")).getByRole("button", { name: "Mark as read" }));
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    expect(update).toHaveBeenCalledWith(44, { last_chapter_read: "223", last_chapter_url: "https://x.test/223" });
+  });
+
+  it("marks five chapters behind straight away", async () => {
+    list.mockResolvedValue([item({ last_chapter_read: "10" }, { latest_chapter: "Chapter 15", latest_chapter_url: "https://x.test/15" })]);
+    await renderDetail();
+    await fireEvent.press(await screen.findByRole("button", { name: "Mark Ch. 15 as read" }));
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    expect(update).toHaveBeenCalledWith(44, { last_chapter_read: "15", last_chapter_url: "https://x.test/15" });
+  });
+
+  it("asks once it is six chapters behind", async () => {
+    list.mockResolvedValue([item({ last_chapter_read: "10" }, { latest_chapter: "Chapter 16", latest_chapter_url: "https://x.test/16" })]);
+    await renderDetail();
+    await fireEvent.press(await screen.findByRole("button", { name: "Mark Ch. 16 as read" }));
+    expect(within(screen.getByTestId("confirm-dialog")).getByText("Mark 6 chapters as read?")).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
   });
 });

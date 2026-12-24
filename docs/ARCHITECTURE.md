@@ -193,9 +193,14 @@ Kept by tokens and guarded by tests (`src/__tests__/design-rules.test.ts`, `touc
 - **Labels:** section headings (ABOUT, TAGS, READING STATUS, the Settings and Stats groups) are neutral grey, so red keeps its meaning: an action, something new, or a selection. "NEW FOR YOU" stays red because it flags unread chapters.
 - **Disabled Save:** with nothing to save, the progress Save button is a quiet neutral button, not a dim red one that looks broken; while saving it is the brand red, slightly dimmed.
 
-## Tags on the title page
+## The title page
 
-The title page lists the title's tags (its genres, `manga.genres`, as MangaPulse stores them) as chips under a **TAGS** heading, above the summary. They arrive with the library list, so there is no extra request and they work offline. The section is left out when a title has none; blanks and repeats are skipped. Since MangaPulse normalises spellings across the two sites (see its README), the same tag reads the same whichever site the title came from, but titles added before that migration was deployed show the old spellings until it has run.
+Top to bottom: the cover, name, author and status/site pills; **how to read**; **progress**; then tags, summary, reading status, rating, alerts and Remove.
+
+- **How to read** (`ReadActions`, choice made by `utils/readActions.ts`): one big button for the obvious next step, and the other ways in as three quiet tiles under it. The big button is **Continue reading** (showing "Ch. 10") when there is a saved chapter page that can be trusted; otherwise the **latest chapter** for someone already reading, or the **first chapter** for someone who has not started (and the other end if one is missing). The tiles are First chapter, Latest chapter and Open site, minus whichever is the big button; the site is never the big button. Nothing here changes progress.
+- **Progress** (`ProgressCard`): "Ch. 10 of Ch. 223" with a badge ("213 behind", or "Caught up"), a bar, the chapter editor, and a quiet **Mark Ch. 223 as read** shortcut. The shortcut asks first when it would move you more than 5 chapters ("Mark 213 chapters as read?", saying from where to where), so a stray tap cannot jump a long way.
+- **Reading status** is one row ("Reading ⌄") that opens a list (`OptionSheet`, also used for Library sorting), instead of five chips that wrapped onto two lines.
+- **Tags** (`TagList`): small tinted chips, no border, so they do not look like the outlined controls around them. The first 6 show; the rest are behind a "+N" chip. They come with the library list, so there is no extra request and they work offline. Blanks and repeats are skipped; the section is left out when there are none. MangaPulse normalises tag spellings across the two sites (see its README); titles added before that migration was deployed show the old spellings until it has run.
 
 ## Motion when a title opens
 

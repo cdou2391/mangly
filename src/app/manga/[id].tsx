@@ -8,17 +8,22 @@ import type { ReadingStatus, TrackedManga, TrackedMangaUpdate } from "@/api/type
 import { BackBar } from "@/components/detail/BackBar";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Reveal } from "@/components/motion/Reveal";
+import { OptionSheet } from "@/components/OptionSheet";
 import { Cover } from "@/components/Cover";
+import { ProgressCard } from "@/components/detail/ProgressCard";
 import { ProgressEditor } from "@/components/detail/ProgressEditor";
+import { ReadActions } from "@/components/detail/ReadActions";
+import { TagList } from "@/components/detail/TagList";
 import { RatingStars } from "@/components/detail/RatingStars";
 import { useWarmBrowser } from "@/hooks/useWarmBrowser";
 import { ErrorNote, Loading, Screen } from "@/components/ui";
 import { isWebLink, openInBrowser } from "@/utils/browser";
 import { chapterToStore, formatChapter, parseChapter, readProgress, shortChapter } from "@/utils/chapters";
 import { savedChapterUrl } from "@/utils/continueReading";
+import { unreadOf } from "@/utils/library";
+import { readActions } from "@/utils/readActions";
 import { sourceName } from "@/utils/sources";
 import { palette } from "@/theme";
-import { slopFor } from "@/utils/touch";
 
 const STATUSES: { key: ReadingStatus; label: string }[] = [
   { key: "reading", label: "Reading" },
@@ -96,6 +101,8 @@ export default function MangaDetail() {
   });
 
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [confirmingMark, setConfirmingMark] = useState(false);
+  const [pickingStatus, setPickingStatus] = useState(false);
 
   if (q.isLoading || remove.isSuccess) {
     return (
@@ -138,6 +145,11 @@ export default function MangaDetail() {
   // The chapter link saved with the progress, unless it is plainly for another chapter than the one the reader is on.
   const continueUrl = savedChapterUrl(item);
   const sourceUrl = item.preferred_source_record?.manga_details_url ?? null;
+  const { primary, others } = readActions({ started: lr !== null && lr > 0, continueUrl, firstUrl, latestUrl, siteUrl: sourceUrl });
+  const behindBy = unreadOf(item);
+  // Jumping a long way in one tap is asked about first; a chapter or two is not worth a question.
+  const BIG_JUMP = 5;
+  const markLatest = () => update.mutate({ last_chapter_read: chapterToStore(m.latest_chapter!), last_chapter_url: m.latest_chapter_url });
   const saveProgress = (chapter: number) =>
     setProgress.mutate({
       last_chapter_read: formatChapter(chapter),
@@ -168,108 +180,31 @@ export default function MangaDetail() {
         </Reveal>
 
         <Reveal delay={90} style={styles.group}>
-          <View style={styles.progressCard}>
-            <View style={styles.progressRow}>
-              <View>
-                <Text style={styles.progressLabel}>YOU READ</Text>
-                <Text style={styles.progressValue}>{read ?? "Not started"}</Text>
-              </View>
-              <View style={{ alignItems: "flex-end" }}>
-                <Text style={styles.progressLabel}>LATEST</Text>
-                <Text style={styles.progressValue}>{latest ?? "—"}</Text>
-              </View>
-            </View>
-            {progress !== null ? (
-              <View style={styles.track}>
-                <View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} />
-              </View>
-            ) : null}
-            <View style={styles.editor}>
-              <ProgressEditor saved={item.last_chapter_read} text={draft ?? (lr === null ? "" : formatChapter(lr))} onText={setDraft} busy={setProgress.isPending} onSave={saveProgress} />
-            </View>
+          <ReadActions primary={primary} others={others} progressLabel={read} siteName={site} onOpen={(url) => openInBrowser(url)} />
+
+          <ProgressCard
+            read={lr !== null && lr > 0 ? read : null}
+            latest={latest}
+            progress={progress}
+            behindBy={behindBy}
+            markLabel={behind ? `Mark ${latest ?? "latest"} as read` : null}
+            markBusy={update.isPending}
+            onMark={() => ((behindBy ?? 0) > BIG_JUMP ? setConfirmingMark(true) : markLatest())}
+          >
+            <ProgressEditor saved={item.last_chapter_read} text={draft ?? (lr === null ? "" : formatChapter(lr))} onText={setDraft} busy={setProgress.isPending} onSave={saveProgress} />
             {setProgress.isError ? (
               <Text accessibilityLiveRegion="polite" style={[styles.error, { marginTop: 10 }]}>
                 {setProgress.error.message}
               </Text>
             ) : null}
-          </View>
-
-          {latestUrl || firstUrl ? (
-            <View style={styles.readRow}>
-              {firstUrl ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Read first chapter"
-                  onPress={() => openInBrowser(firstUrl)}
-                  style={({ pressed }) => [latestUrl ? styles.readFirst : styles.primary, !latestUrl && { flex: 1 }, pressed && { opacity: 0.85 }]}
-                >
-                  <Ionicons name="play-skip-back-outline" size={19} color={latestUrl ? palette.text : "#fff"} />
-                  <Text style={latestUrl ? styles.readFirstText : styles.primaryText}>{latestUrl ? "First chapter" : "Read first chapter"}</Text>
-                </Pressable>
-              ) : null}
-              {latestUrl ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Read latest chapter"
-                  onPress={() => openInBrowser(latestUrl)}
-                  style={({ pressed }) => [styles.primary, { flex: firstUrl ? 1.25 : 1 }, pressed && { opacity: 0.85 }]}
-                >
-                  <Ionicons name="book-outline" size={19} color="#fff" />
-                  <Text style={styles.primaryText}>{firstUrl ? "Latest chapter" : "Read latest chapter"}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
-          {behind ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Mark ${latest ?? "latest"} as read`}
-              disabled={update.isPending}
-              onPress={() => update.mutate({ last_chapter_read: chapterToStore(m.latest_chapter!), last_chapter_url: m.latest_chapter_url })}
-              style={({ pressed }) => [styles.secondary, (pressed || update.isPending) && { opacity: 0.7 }]}
-            >
-              <Ionicons name="checkmark-done" size={19} color={palette.text} />
-              <Text style={styles.secondaryText}>Mark {latest ?? "latest"} as read</Text>
-            </Pressable>
-          ) : null}
-
-          {continueUrl || sourceUrl ? (
-            <View style={styles.links}>
-              {continueUrl ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Continue reading"
-                  onPress={() => openInBrowser(continueUrl)}
-                  style={({ pressed }) => [styles.link, pressed && { opacity: 0.8 }]}
-                >
-                  <Ionicons name="play-outline" size={18} color={palette.text} />
-                  <Text style={styles.linkText}>Continue reading</Text>
-                </Pressable>
-              ) : null}
-              {sourceUrl ? (
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={`Open on ${site ?? "the source site"}`}
-                  onPress={() => openInBrowser(sourceUrl)}
-                  style={({ pressed }) => [styles.link, pressed && { opacity: 0.8 }]}
-                >
-                  <Ionicons name="open-outline" size={18} color={palette.text} />
-                  <Text style={styles.linkText}>Open on {site ?? "the site"}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
+          </ProgressCard>
         </Reveal>
 
         <Reveal delay={180} style={styles.group}>
           {tags.length > 0 ? (
             <View>
-              <Text style={styles.sectionLabel}>TAGS</Text>
-              <View accessible accessibilityLabel={`Tags: ${tags.join(", ")}`} style={styles.tags}>
-                {tags.map((tag) => (
-                  <Pill key={tag} label={tag} />
-                ))}
-              </View>
+              <Text accessibilityRole="header" style={styles.sectionLabel}>TAGS</Text>
+              <TagList tags={tags} />
             </View>
           ) : null}
 
@@ -289,24 +224,17 @@ export default function MangaDetail() {
 
           <View>
             <Text style={styles.sectionLabel}>READING STATUS</Text>
-            <View style={styles.chips}>
-              {STATUSES.map((s) => {
-                const on = item.reading_status === s.key;
-                return (
-                  <Pressable
-                    key={s.key}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    disabled={update.isPending}
-                    onPress={() => !on && update.mutate({ reading_status: s.key })}
-                    hitSlop={slopFor(38)}
-                    style={[styles.chip, on && styles.chipOn]}
-                  >
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{s.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Reading status: ${STATUSES.find((x) => x.key === item.reading_status)?.label ?? item.reading_status}`}
+              accessibilityHint="Opens the list of statuses"
+              disabled={update.isPending}
+              onPress={() => setPickingStatus(true)}
+              style={({ pressed }) => [styles.select, (pressed || update.isPending) && { opacity: 0.8 }]}
+            >
+              <Text style={styles.selectText}>{STATUSES.find((x) => x.key === item.reading_status)?.label ?? titleCase(item.reading_status)}</Text>
+              <Ionicons name="chevron-down" size={20} color={palette.muted} />
+            </Pressable>
           </View>
 
           <View>
@@ -353,6 +281,27 @@ export default function MangaDetail() {
           {remove.isError ? <Text style={styles.error}>{remove.error.message}</Text> : null}
         </Reveal>
       </ScrollView>
+      <OptionSheet
+        visible={pickingStatus}
+        title="READING STATUS"
+        options={STATUSES}
+        value={item.reading_status}
+        onSelect={(key) => key !== item.reading_status && update.mutate({ reading_status: key })}
+        onClose={() => setPickingStatus(false)}
+        closeLabel="Close reading status"
+      />
+      <ConfirmDialog
+        visible={confirmingMark}
+        icon="checkmark-done"
+        title={`Mark ${behindBy} chapters as read?`}
+        message={`Your progress moves from ${read ?? "the start"} to ${latest ?? "the latest chapter"}. You can set it back with the chapter box.`}
+        confirmLabel="Mark as read"
+        onCancel={() => setConfirmingMark(false)}
+        onConfirm={() => {
+          setConfirmingMark(false);
+          markLatest();
+        }}
+      />
       <ConfirmDialog
         visible={confirmingRemove}
         icon="trash-outline"
@@ -398,35 +347,14 @@ const styles = StyleSheet.create({
   title: { color: palette.text, fontSize: 24, fontWeight: "800", letterSpacing: -0.5, lineHeight: 28 },
   author: { color: palette.muted, fontSize: 14 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  tags: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   pill: { borderRadius: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", paddingHorizontal: 9, paddingVertical: 3 },
   pillText: { color: "#C8C8CC", fontSize: 12, fontWeight: "700" },
-  progressCard: { borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)", padding: 16 },
-  progressRow: { flexDirection: "row", justifyContent: "space-between" },
-  progressLabel: { color: palette.subtle, fontSize: 12, fontWeight: "800", letterSpacing: 1.8 },
-  progressValue: { color: palette.text, fontSize: 17, fontWeight: "800", marginTop: 4 },
-  track: { height: 5, borderRadius: 3, backgroundColor: "#262626", marginTop: 14, overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 3, backgroundColor: palette.primary },
-  editor: { marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)" },
-  links: { flexDirection: "row", gap: 10, marginTop: -8 },
-  link: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, height: 46, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", backgroundColor: palette.card },
-  linkText: { color: palette.text, fontSize: 14, fontWeight: "700" },
-  readRow: { flexDirection: "row", gap: 10 },
-  readFirst: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", backgroundColor: palette.card },
-  readFirstText: { color: palette.text, fontSize: 15, fontWeight: "800" },
-  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, height: 52, borderRadius: 14, backgroundColor: palette.primaryFill },
-  primaryText: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  secondary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, height: 50, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", backgroundColor: palette.card, marginTop: -8 },
-  secondaryText: { color: palette.text, fontSize: 15, fontWeight: "700" },
   sectionLabel: { color: palette.muted, fontSize: 12, fontWeight: "800", letterSpacing: 2, marginBottom: 10 },
   summary: { color: "#D7D7DA", fontSize: 15, lineHeight: 22 },
   more: { color: palette.primary, fontSize: 14, fontWeight: "700", marginTop: 8 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { height: 38, paddingHorizontal: 16, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
-  chipOn: { backgroundColor: palette.primaryFill, borderColor: palette.primaryFill },
-  chipText: { color: "#C8C8CC", fontSize: 14, fontWeight: "700" },
-  chipTextOn: { color: "#fff" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)" },
+  select: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52, paddingHorizontal: 16, borderRadius: 14, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
+  selectText: { color: palette.text, fontSize: 16, fontWeight: "700" },
   rowTitle: { color: palette.text, fontSize: 15.5, fontWeight: "700" },
   rowHint: { color: palette.muted, fontSize: 13, marginTop: 3 },
   error: { color: palette.danger, fontSize: 13.5, lineHeight: 19 },

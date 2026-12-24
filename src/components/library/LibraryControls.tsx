@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { OptionSheet } from "@/components/OptionSheet";
 import { SORTS, type SortKey } from "@/utils/libraryView";
 import { palette } from "@/theme";
 
@@ -58,32 +59,15 @@ export function LibraryControls({
         <Ionicons name="swap-vertical" size={20} color={sort !== "behind" ? "#fff" : palette.text} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
-        <Pressable accessibilityLabel="Close sort options" style={styles.backdrop} onPress={() => setOpen(false)}>
-          <View style={styles.sheet} accessibilityViewIsModal>
-            <Text style={styles.sheetTitle}>SORT BY</Text>
-            {SORTS.map((s) => {
-              const on = s.key === sort;
-              return (
-                <Pressable
-                  key={s.key}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on, checked: on }}
-                  accessibilityLabel={s.label}
-                  onPress={() => {
-                    onSort(s.key);
-                    setOpen(false);
-                  }}
-                  style={({ pressed }) => [styles.option, pressed && { backgroundColor: palette.raised }]}
-                >
-                  <Text style={[styles.optionText, on && styles.optionOn]}>{s.label}</Text>
-                  {on ? <Ionicons name="checkmark" size={20} color={palette.primary} /> : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        </Pressable>
-      </Modal>
+      <OptionSheet
+        visible={open}
+        title="SORT BY"
+        options={SORTS}
+        value={sort}
+        onSelect={onSort}
+        onClose={() => setOpen(false)}
+        closeLabel="Close sort options"
+      />
     </View>
   );
 }
@@ -95,10 +79,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, color: palette.text, fontSize: 15.5, paddingVertical: 0, height: "100%" },
   sort: { width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
   sortActive: { backgroundColor: palette.primaryFill, borderColor: palette.primaryFill },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
-  sheet: { backgroundColor: palette.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 18, paddingBottom: 28, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" },
-  sheetTitle: { color: palette.muted, fontSize: 12, fontWeight: "800", letterSpacing: 2, paddingHorizontal: 22, marginBottom: 8 },
-  option: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52, paddingHorizontal: 22 },
-  optionText: { color: "#D7D7DA", fontSize: 16, fontWeight: "600" },
-  optionOn: { color: palette.text, fontWeight: "800" },
 });
