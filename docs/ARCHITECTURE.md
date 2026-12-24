@@ -98,7 +98,7 @@ The Updates tab replaces the former Alerts tab. Two server lists describe the sa
 - `GET /notifications`: one row per chapter, kept as history, with a read flag. Only exists for titles with notifications on.
 - `GET /tracked-manga/recent-chapters`: the single latest chapter per tracked title, "new" when it is past the reading progress.
 
-Rules: a chapter appears once (alerts win, matched by chapter number); the latest chapter of titles without an alert is added; an alert is unread only while the title's progress has not passed it, so the feed, the tab badge and the Library bell always agree. Alerts for titles no longer tracked are dropped.
+Rules: a chapter appears once (alerts win, matched by chapter number); the latest chapter of titles without an alert is added; an alert is unread only while the title's progress has not passed it, so the feed and the tab badge always agree. Alerts for titles no longer tracked are dropped.
 
 Reading: a chapter backed by an alert is saved with `PATCH /notifications/{id}/read` (the server moves progress forward itself); any other chapter is saved with `PATCH /tracked-manga/{id}`. Older alerts of the same title are then marked read. "Mark all read" moves every new title to its latest chapter and calls `PATCH /notifications/read-all` (which, server side, only flips the flags), so the app updates progress itself and asks for confirmation first.
 
@@ -137,9 +137,18 @@ The app can be opened and read when the server cannot be reached. It is a copy, 
 
 **Known limits.** An optimistic edit that is saved to disk a second before the app is killed offline can survive as the saved state until the next refresh. A user who is offline for more than 7 days must reach the server once before the app opens.
 
+## The Library (and its recommendations)
+
+Top to bottom: **CONTINUE READING**, **NEW FOR YOU**, your own titles (search, sort, filters, a page of rows, the pager), then **FOR YOU** (the recommendations banner and Pick by mood). Your own reading comes first: the recommendations used to be the first 300 points, which left at most one of your own rows on screen.
+
+- **Continue reading** (`ContinueRail`, `utils/continueReading.ts`): a rail of up to six cards for titles with status *Reading* that are started and have chapters left, most recently touched first, each with the cover, "Next up: Ch. 24", "You're on Ch. 23 · 22 chapters to go" and a progress bar. Built on the phone from the Library list, so it works offline. A tap opens that next chapter (see "The chapter list"), with a spinner on the card while it looks and the other cards held. Nothing renders when there is nothing to continue.
+- **New for you** is unchanged.
+- **For you** sits **below the list** for a reader with four titles or more (`FEW_TITLES`), in a shorter banner (230 points), headed "FOR YOU", with no invitation to search if there is nothing to recommend. With fewer than four titles there is little of their own to put first, so it sits **above the list** in the full 300-point banner with the invitation, where a new reader sees it. It waits for the library to load before appearing, so it never jumps from top to bottom.
+- **No bell.** The Library used to have a bell that duplicated the Updates tab and its badge; it is gone, and the Library no longer loads the updates feed.
+
 ## Home hero (recommendations)
 
-The top of the Library is a full-width banner of recommended titles, swiped sideways one title per page, with the new-chapters section under it. Each page is the cover edge to edge with the title inside it, a label (**SIMILAR** or **POPULAR**), a Track button, and page dots under the banner.
+The banner of recommended titles (shown as "FOR YOU" on the Library, see above), swiped sideways one title per page, with page dots under it. Each page is the cover edge to edge with the title inside it, a label (**SIMILAR** or **POPULAR**) and a Track button.
 
 - **Source:** one request, `GET /manga/home-picks?limit=8` (MangaPulse). The server alternates *similar* picks (genre overlap with the reader's best-rated, most recently touched titles, two picks per seed, up to two seeds; labelled "Because you read X") with *popular* ones (most followed by other active readers). Never what the reader already follows, never a title with nothing to scrape, and every pick has a manga id. A reader with no library gets popular only. It is free: no AI, no quota. (`/manga/popular`, used by an earlier version of the app, is still there.)
 - **Track:** the card's Track button calls the existing `POST /tracked-manga` with the `id`. The card leaves the hero at once, the library refreshes and the picks are asked for again (the library changed, so what is similar to it has too). "Already followed" (409) counts as done; a failure keeps the card (button reads "Try again") with an Android toast.
@@ -147,7 +156,6 @@ The top of the Library is a full-width banner of recommended titles, swiped side
 - **Built to survive Android.** The banner is a plain paging `ScrollView` (one screen width per page, `nestedScrollEnabled` because it sits inside the Library's vertical list), not a virtualized list with snapping arithmetic; and the Library list sets `removeClippedSubviews={false}`. Android detaches the off-screen views of a virtualized list to save memory, and with lists nested in the header that can leave the banner missing or blank when the content above it changes height (a new-chapter row appearing, for example). A test pins each of these settings, since the browser preview cannot show this failure.
 - **Never blank.** The last picks are part of the offline copy (see below), so the hero is still there offline, after a restart, and when a refresh fails; a failed refresh never replaces picks that are already on screen. With nothing to show (everything followed, the server has no endpoint yet, or it could not be reached and nothing was saved) the banner is an invitation, "Find your next read", with a Search button. While the picks are still being asked for it shows nothing, so one banner is never swapped for another. No error message is ever shown for it. A saved pick that was followed elsewhere is harmless: Track answers 409, which counts as done.
 
-- **Continue reading.** Before the recommendations, up to three **CONTINUE** pages (`utils/continueReading.ts`): titles with status *Reading* that are started and have chapters left, most recently touched first, each saying "Next up: Ch. 24" and "You're on Ch. 23 · 22 chapters to go". They are built on the phone from the Library list (no request, nothing new to save, so they work offline and appear as soon as the list does). **Continue** opens that next chapter's own page: it asks for the title's chapter list (see "The chapter list" below, usually instant because it is kept), takes the lowest-numbered chapter above the one read, and opens it, with a spinner on the button meanwhile. If the list does not come within 8 seconds, or has nothing after that chapter, or the title has no source site, it opens the page of the *last chapter read* instead (the saved `last_chapter_url`, unless it plainly names another chapter), where the site's own "next" button goes on; without that either it reads "Open" and goes to the title. Opening never changes progress.
 
 ## Browsing the library (search, filters, sorting, pages)
 

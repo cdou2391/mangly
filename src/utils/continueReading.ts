@@ -31,8 +31,8 @@ export interface ContinueCard {
   hasSource: boolean;
 }
 
-/** The most titles offered to continue; the banner is a few cards, not the library. */
-export const MAX_CONTINUE = 3;
+/** The most titles offered to continue; the rail is a few cards, not the library. */
+export const MAX_CONTINUE = 6;
 
 /**
  * The titles to offer "continue reading" for: ones being read (status Reading), already started, with chapters still to read,

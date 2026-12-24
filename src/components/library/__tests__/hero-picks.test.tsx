@@ -9,7 +9,6 @@ import { mangaApi, notificationsApi, trackingApi } from "@/api/endpoints";
 import type { HomePick, TrackedManga } from "@/api/types";
 import * as WebBrowser from "expo-web-browser";
 import { HeroPicks, pickLabel, pickSubtitle } from "../HeroPicks";
-import type { ContinueCard } from "@/utils/continueReading";
 
 jest.mock("@/api/endpoints", () => ({
   trackingApi: { list: jest.fn(), recentChapters: jest.fn(), update: jest.fn(), track: jest.fn(), chapters: jest.fn() },
@@ -177,17 +176,70 @@ describe("in the Library", () => {
     Platform.OS = original;
   });
 
-  it("is at the top for everyone, with the new-chapters section under it", async () => {
+  /** The text on screen in order, top to bottom; `textAt` is where a word first appears in it (-1 when it is not there). */
+  const allText = () => {
+    const out: string[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (typeof node === "string") return void out.push(node);
+      if (node && typeof node === "object") ((node as { children?: unknown[] | null }).children ?? []).forEach(walk);
+    };
+    walk(screen.toJSON());
+    return out;
+  };
+  const textAt = (word: string) => allText().findIndex((t) => t === word);
+
+  it("puts the new-chapters section first, then the recommendations, for a reader with only a few titles", async () => {
     (trackingApi.recentChapters as jest.Mock).mockResolvedValue([
       { tracking_id: 1, manga_id: 1, manga_title: "Mine 1", manga_cover_url: null, chapter: "2", chapter_url: null, chapter_at: NOW, source: "mangaread", is_new: true },
     ]);
     await renderLibrary();
     expect(await screen.findByText("Berserk")).toBeTruthy();
-    expect(screen.getByText("SIMILAR")).toBeTruthy();
     await screen.findByText("NEW FOR YOU");
-    // in the order they are on screen
-    const order = screen.getAllByText(/^(SIMILAR|NEW FOR YOU)$/).map((n) => n.props.children);
-    expect(order).toEqual(["SIMILAR", "NEW FOR YOU"]);
+    const order = screen.getAllByText(/^(SIMILAR|NEW FOR YOU|FOR YOU)$/).map((n) => n.props.children);
+    expect(order).toEqual(["NEW FOR YOU", "FOR YOU", "SIMILAR"]);
+    expect(StyleSheet.flatten(screen.getByLabelText(/^Berserk\./).props.style).height).toBe(300); // the full banner: it is the main thing here
+  });
+
+  it("puts the recommendations after the list, in a shorter banner, once there are four titles or more", async () => {
+    list.mockResolvedValue([mine(1), mine(2), mine(3), mine(4)]);
+    await renderLibrary();
+    expect(await screen.findByText("Berserk")).toBeTruthy();
+    expect(textAt("Mine 4")).toBeGreaterThan(-1); // rows are in the list
+    expect(textAt("Mine 1")).toBeLessThan(textAt("FOR YOU")); // your titles first
+    expect(textAt("FOR YOU")).toBeLessThan(textAt("SIMILAR"));
+    expect(StyleSheet.flatten(screen.getByLabelText(/^Berserk\./).props.style).height).toBe(230);
+  });
+
+  it("still puts them above the list at three titles", async () => {
+    list.mockResolvedValue([mine(1), mine(2), mine(3)]);
+    await renderLibrary();
+    expect(await screen.findByText("Berserk")).toBeTruthy();
+    expect(textAt("SIMILAR")).toBeLessThan(textAt("Mine 1"));
+  });
+
+  it("leaves out the FOR YOU heading when there is nothing to recommend", async () => {
+    homePicks.mockResolvedValue([]);
+    await renderLibrary();
+    await screen.findByText("Find your next read");
+    expect(screen.queryByText("FOR YOU")).toBeNull();
+  });
+
+  it("does not show the invitation to search under a full library: it would be noise at the bottom", async () => {
+    list.mockResolvedValue([mine(1), mine(2), mine(3), mine(4)]);
+    homePicks.mockResolvedValue([]);
+    await renderLibrary();
+    await screen.findByText("Mine 1");
+    await act(async () => {});
+    expect(screen.queryByText("Find your next read")).toBeNull();
+  });
+
+  it("waits for the library before showing the recommendations, so they do not jump from top to bottom", async () => {
+    list.mockReturnValue(new Promise(() => {}));
+    await renderLibrary();
+    await act(async () => {});
+    expect(screen.queryByText("SIMILAR")).toBeNull();
+    expect(screen.queryByText("Find your next read")).toBeNull();
   });
 
   it("is shown above the empty message for a new reader, who gets popular titles", async () => {
@@ -248,7 +300,7 @@ describe("in the Library", () => {
     );
     await waitFor(() => expect(client.getQueryState(["home-picks"])?.status).toBe("error"));
     await act(async () => {}); // let the screen react to the failed refresh
-    expect(screen.getByText("Berserk")).toBeTruthy();
+    expect(await screen.findByText("Berserk")).toBeTruthy();
     expect(screen.queryByText("Find your next read")).toBeNull();
   });
 
@@ -292,49 +344,6 @@ describe("in the Library", () => {
 });
 
 describe("continue reading", () => {
-  const card = (id: number, over: Partial<ContinueCard> = {}): ContinueCard => ({ trackingId: id, title: `Reading ${id}`, coverUrl: null, read: 23, next: 24, toGo: 22, url: "https://x.test/m/chapter-23/", hasSource: false, ...over });
-
-  it("shows the title being read with the chapter to read next, before the recommendations", async () => {
-    const onResume = jest.fn();
-    await render(<HeroPicks picks={[pick(8, "One Piece")]} resume={[card(1)]} onResume={onResume} settled states={{}} onFollow={jest.fn()} onSearch={jest.fn()} />);
-    expect(screen.getByText("CONTINUE")).toBeTruthy();
-    expect(screen.getByText("Next up: Ch. 24")).toBeTruthy();
-    expect(screen.getByText("You're on Ch. 23 · 22 chapters to go")).toBeTruthy();
-    const order = screen.getAllByText(/^(CONTINUE|POPULAR)$/).map((n) => n.props.children);
-    expect(order).toEqual(["CONTINUE", "POPULAR"]);
-    await fireEvent.press(screen.getByRole("button", { name: "Continue Reading 1" }));
-    expect(onResume).toHaveBeenCalledWith(expect.objectContaining({ trackingId: 1 }));
-  });
-
-  it("counts them in the dots and the scroll limit", async () => {
-    await render(<HeroPicks picks={[pick(8, "One")]} resume={[card(1), card(2)]} settled states={{}} onFollow={jest.fn()} onSearch={jest.fn()} />);
-    expect(screen.getByTestId("hero-dots", { includeHiddenElements: true }).children).toHaveLength(3);
-  });
-
-  it("is shown on its own when there is nothing to recommend, with no invitation to search", async () => {
-    await render(<HeroPicks picks={[]} resume={[card(1)]} settled states={{}} onFollow={jest.fn()} onSearch={jest.fn()} />);
-    expect(screen.getByText("CONTINUE")).toBeTruthy();
-    expect(screen.queryByText("Find your next read")).toBeNull();
-  });
-
-  it("says Continue, not Open, for a title with a source site even without a saved page: it can look up the next chapter", async () => {
-    await render(<HeroPicks picks={[]} resume={[card(1, { url: null, hasSource: true })]} settled states={{}} onFollow={jest.fn()} onSearch={jest.fn()} />);
-    expect(screen.getByText("Continue")).toBeTruthy();
-  });
-
-  it("shows which title is being looked up, and holds the other buttons meanwhile", async () => {
-    await render(<HeroPicks picks={[]} resume={[card(1, { hasSource: true }), card(2, { hasSource: true })]} resumingId={1} settled states={{}} onFollow={jest.fn()} onSearch={jest.fn()} />);
-    const busy = screen.getByRole("button", { name: "Continue Reading 1" });
-    expect(busy.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
-    expect(within(busy).queryByText("Continue")).toBeNull(); // a spinner instead
-    expect(screen.getByRole("button", { name: "Continue Reading 2" }).props.accessibilityState).toMatchObject({ busy: false, disabled: true });
-  });
-
-  it("says Open, not Continue, when it has no chapter page to open", async () => {
-    await render(<HeroPicks picks={[]} resume={[card(1, { url: null })]} settled states={{}} onFollow={jest.fn()} onSearch={jest.fn()} />);
-    expect(screen.getByText("Open")).toBeTruthy();
-  });
-
   describe("in the Library", () => {
     const reading = (id: number, over: Partial<TrackedManga> = {}) => ({ ...mine(id), last_chapter_read: "23", manga: { ...mine(id).manga, latest_chapter: "45" }, ...over });
 

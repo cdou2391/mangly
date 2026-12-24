@@ -3,11 +3,11 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWi
 import { LinearGradient } from "expo-linear-gradient";
 import type { HomePick } from "@/api/types";
 import { Cover } from "@/components/Cover";
-import { nextLine, toGoLine, type ContinueCard } from "@/utils/continueReading";
 import type { FollowState } from "@/hooks/useHomePicks";
 import { palette } from "@/theme";
 
 const HEIGHT = 300;
+const COMPACT_HEIGHT = 230;
 
 /** The label on a card. */
 export const pickLabel = (p: HomePick) => (p.kind === "similar" ? "SIMILAR" : "POPULAR");
@@ -43,10 +43,10 @@ function Fallback({ onSearch }: { onSearch: () => void }) {
 }
 
 /**
- * The top of the Library: a full-width banner of recommended titles, one page per title, swiped sideways. Each page is the
- * cover edge to edge with the title inside it, a label (CONTINUE: a title being read, with the chapter to read next, shown
- * first, and its button opens that chapter; SIMILAR: like something in the library; POPULAR: followed by other readers) and a Track button (Continue on the first). With nothing to recommend it shows an invitation to search instead, but only once the picks
- * have settled (`settled`): while they are still being asked for it shows nothing, so a banner is not swapped for another.
+ * A full-width banner of recommended titles, one page per title, swiped sideways. Each page is the cover edge to edge with the
+ * title inside it, a label (SIMILAR: like something in the library; POPULAR: followed by other readers) and a Track button. With
+ * nothing to recommend it shows an invitation to search instead (unless `fallback` is off), but only once the picks have settled
+ * (`settled`): while they are still being asked for it shows nothing, so a banner is not swapped for another.
  *
  * Deliberately a plain paging ScrollView (no snapping arithmetic, no virtualized list): there are at most a dozen pages, and
  * paging by exactly one screen width is what Android does most reliably. It is not virtualized, so Android cannot detach its
@@ -58,9 +58,8 @@ export function HeroPicks({
   states,
   onFollow,
   onSearch,
-  resume = [],
-  onResume,
-  resumingId = null,
+  compact = false,
+  fallback = true,
 }: {
   picks: HomePick[];
   /** True once the picks have been answered (with titles, with none, or with an error) and not while they are loading. */
@@ -68,16 +67,15 @@ export function HeroPicks({
   states: Record<number, FollowState>;
   onFollow: (pick: HomePick) => void;
   onSearch: () => void;
-  /** Titles being read, with the chapter to read next; shown before the recommendations. */
-  resume?: ContinueCard[];
-  onResume?: (card: ContinueCard) => void | Promise<void>;
-  /** The title whose next chapter is being looked up, if any: its button shows it is working. */
-  resumingId?: number | null;
+  /** A shorter banner, for when it is not the first thing on the screen. */
+  compact?: boolean;
+  /** Show the invitation to search when there is nothing to recommend; off where an empty banner is better left out. */
+  fallback?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
-  const pages = resume.length + picks.length;
-  if (pages === 0) return settled ? <Fallback onSearch={onSearch} /> : null;
+  const pages = picks.length;
+  if (pages === 0) return settled && fallback ? <Fallback onSearch={onSearch} /> : null;
 
   // Follows the scroll itself (not only where a swipe comes to rest), so the dots are right however the page was reached.
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
@@ -96,46 +94,13 @@ export function HeroPicks({
         onScroll={onScroll}
         scrollEventThrottle={32}
       >
-        {resume.map((card) => (
-          <View key={`resume-${card.trackingId}`} style={[styles.page, { width }]} accessible accessibilityLabel={[card.title, "continue reading", nextLine(card), toGoLine(card)].join(". ")}>
-            <Cover uri={card.coverUrl} style={StyleSheet.absoluteFill} />
-            <LinearGradient pointerEvents="none" colors={["rgba(0,0,0,0.05)", "rgba(0,0,0,0.92)"]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
-            <View style={[styles.tag, styles.tagSimilar]}>
-              <Text style={styles.tagText}>CONTINUE</Text>
-            </View>
-            <View style={styles.meta}>
-              <View style={{ flex: 1 }}>
-                <Text numberOfLines={2} style={styles.title}>
-                  {card.title}
-                </Text>
-                <Text numberOfLines={1} style={styles.sub}>
-                  {nextLine(card)}
-                </Text>
-                <Text numberOfLines={1} style={styles.genres}>
-                  {toGoLine(card)}
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Continue ${card.title}`}
-                accessibilityHint={card.hasSource ? "Opens the next chapter" : card.url ? "Opens the last chapter you read" : "Opens the title"}
-                accessibilityState={{ busy: resumingId === card.trackingId, disabled: resumingId !== null }}
-                disabled={resumingId !== null}
-                onPress={() => void onResume?.(card)}
-                style={({ pressed }) => [styles.track, (pressed || resumingId === card.trackingId) && { opacity: 0.75 }]}
-              >
-                {resumingId === card.trackingId ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.trackText}>{card.hasSource || card.url ? "Continue" : "Open"}</Text>}
-              </Pressable>
-            </View>
-          </View>
-        ))}
         {picks.map((item) => {
           const state = states[item.id];
           const sub = pickSubtitle(item);
           return (
             <View
               key={item.id}
-              style={[styles.page, { width }]}
+              style={[styles.page, { width }, compact && styles.compact]}
               accessible
               accessibilityLabel={[item.title, pickLabel(item).toLowerCase(), sub].filter(Boolean).join(". ")}
             >
@@ -190,6 +155,7 @@ const styles = StyleSheet.create({
   wrap: { marginBottom: 22 },
   page: { height: HEIGHT, backgroundColor: palette.raised },
   fallback: { height: 220 },
+  compact: { height: COMPACT_HEIGHT },
   tag: { position: "absolute", top: 16, left: 20, backgroundColor: palette.primaryFill, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 4 },
   tagSimilar: { backgroundColor: "rgba(0,0,0,0.62)", borderWidth: 1, borderColor: palette.primary },
   tagText: { color: "#fff", fontSize: 12, fontWeight: "800", letterSpacing: 1 },

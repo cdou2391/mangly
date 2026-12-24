@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,11 +10,12 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { FilterChips } from "@/components/library/FilterChips";
 import { LibraryRow } from "@/components/library/LibraryRow";
 import { NewRail } from "@/components/library/NewRail";
+import { ContinueRail } from "@/components/library/ContinueRail";
 import { HeroPicks } from "@/components/library/HeroPicks";
 import { MoodEntry } from "@/components/mood/MoodEntry";
 import { LibraryControls } from "@/components/library/LibraryControls";
 import { Pager } from "@/components/library/Pager";
-import { countByFilter, type LibraryFilter } from "@/utils/library";
+import { countByFilter, FEW_TITLES, type LibraryFilter } from "@/utils/library";
 import { applyView, hasUnread, isNarrowed, paginate, type LibraryView } from "@/utils/libraryView";
 import { FILTERS } from "@/utils/library";
 import { openInBrowser } from "@/utils/browser";
@@ -22,12 +23,10 @@ import { useOpenChapter } from "@/hooks/useOpenChapter";
 import { chaptersWithin, RESUME_WAIT_MS } from "@/hooks/useChapterList";
 import { useFollowPick, useHomePicks } from "@/hooks/useHomePicks";
 import { useSortPreference } from "@/hooks/useSortPreference";
-import { useUpdatesFeed } from "@/hooks/useUpdatesFeed";
 import { useWarmBrowser } from "@/hooks/useWarmBrowser";
 import { chapterAfter } from "@/utils/chapterList";
 import { continueCards, type ContinueCard } from "@/utils/continueReading";
 import { fromRecent } from "@/utils/feed";
-import { slopFor } from "@/utils/touch";
 import { palette } from "@/theme";
 
 export default function Library() {
@@ -44,7 +43,6 @@ export default function Library() {
 
   const tracked = useQuery({ queryKey: ["tracked"], queryFn: trackingApi.list });
   const recent = useQuery({ queryKey: ["recent-chapters"], queryFn: trackingApi.recentChapters });
-  const feed = useUpdatesFeed();
 
   const items = tracked.data;
   const picks = useHomePicks();
@@ -98,13 +96,12 @@ export default function Library() {
     setPageNo(1);
   };
   const fresh = useMemo(() => (recent.data ?? []).filter((c) => c.is_new).slice(0, 10), [recent.data]);
-  const unreadCount = feed.unreadCount;
   // Only claim "all caught up" once both lists have loaded and there is something being followed; never while loading or after an error.
   const caughtUp = recent.isSuccess && fresh.length === 0 && (items?.length ?? 0) > 0;
 
   const refresh = useCallback(async () => {
-    await Promise.all([tracked.refetch(), recent.refetch(), feed.refetch(), picks.refetch()]);
-  }, [tracked, recent, feed, picks]);
+    await Promise.all([tracked.refetch(), recent.refetch(), picks.refetch()]);
+  }, [tracked, recent, picks]);
 
   const subtitle =
     items === undefined ? null : (
@@ -121,25 +118,37 @@ export default function Library() {
       </>
     );
 
-  const bell = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={unreadCount > 0 ? `Updates, ${unreadCount} new` : "Updates"}
-      onPress={() => router.navigate("/updates")}
-      hitSlop={slopFor(42, 42)}
-      style={styles.bell}
-    >
-      <Ionicons name="notifications-outline" size={21} color={palette.text} />
-      {unreadCount > 0 ? <View style={styles.dot} /> : null}
-    </Pressable>
-  );
+  // Recommendations and Pick by mood come after your own titles. With only a few titles there is nothing much to put first, so they go
+  // above the list instead, where a new reader will see them.
+  const discoverFirst = items !== undefined && items.length < FEW_TITLES;
+  const hasPicks = (picks.data?.length ?? 0) > 0;
+  const discover =
+    items === undefined ? null : (
+      <View>
+        {hasPicks ? (
+          <Text accessibilityRole="header" style={styles.forYou}>
+            FOR YOU
+          </Text>
+        ) : null}
+        <HeroPicks
+          picks={picks.data ?? []}
+          settled={!picks.isPending}
+          states={followStates}
+          onFollow={follow}
+          onSearch={() => router.navigate("/search")}
+          compact={!discoverFirst}
+          fallback={discoverFirst}
+        />
+        <MoodEntry onOpen={() => router.push("/mood")} />
+      </View>
+    );
 
   const header = (
     <>
-      <ScreenHeader title="Library" subtitle={subtitle} right={bell} />
-      <HeroPicks picks={picks.data ?? []} settled={!picks.isPending} states={followStates} onFollow={follow} onSearch={() => router.navigate("/search")} resume={resume} onResume={resumeReading} resumingId={resuming} />
-      <MoodEntry onOpen={() => router.push("/mood")} />
+      <ScreenHeader title="Library" subtitle={subtitle} />
+      <ContinueRail cards={resume} resumingId={resuming} onResume={resumeReading} />
       <NewRail chapters={fresh} caughtUp={caughtUp} onOpen={(c) => openChapter(fromRecent(c))} onSeeAll={() => router.navigate("/updates")} />
+      {discoverFirst ? discover : null}
       {items && items.length > 0 ? (
         <View onLayout={(e) => (controlsY.current = e.nativeEvent.layout.y)}>
           <LibraryControls query={query} onQuery={changeView(setQuery)} sort={sort} onSort={changeView(setSort)} />
@@ -159,7 +168,7 @@ export default function Library() {
   if (tracked.isError && !items) {
     return (
       <Screen padded={false}>
-        <ScreenHeader title="Library" right={bell} />
+        <ScreenHeader title="Library" />
         <ErrorNote title="Couldn't load your library" message={tracked.error.message} onRetry={() => tracked.refetch()} />
       </Screen>
     );
@@ -176,7 +185,12 @@ export default function Library() {
         data={tracked.isLoading ? [] : page.items}
         keyExtractor={(i) => String(i.id)}
         ListHeaderComponent={header}
-        ListFooterComponent={<Pager page={page} onPage={goToPage} />}
+        ListFooterComponent={
+          <>
+            <Pager page={page} onPage={goToPage} />
+            {discoverFirst ? null : discover}
+          </>
+        }
         contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={tracked.isRefetching} onRefresh={refresh} tintColor={palette.primary} colors={[palette.primary]} progressBackgroundColor={palette.card} />}
         renderItem={({ item }) => (
@@ -231,8 +245,7 @@ function Skeleton() {
 
 const styles = StyleSheet.create({
   cell: { paddingHorizontal: 20, paddingBottom: 11 },
-  bell: { width: 42, height: 42, borderRadius: 21, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center" },
-  dot: { position: "absolute", top: 8, right: 9, width: 13, height: 13, borderRadius: 7, backgroundColor: palette.primary, borderWidth: 2, borderColor: palette.card },
+  forYou: { color: palette.muted, fontSize: 12, fontWeight: "800", letterSpacing: 2, paddingHorizontal: 20, marginTop: 8, marginBottom: 12 },
   empty: { alignItems: "center", gap: 10, paddingHorizontal: 32, paddingTop: 56 },
   emptyTitle: { color: palette.text, fontSize: 18, fontWeight: "800" },
   emptyHint: { color: palette.muted, fontSize: 14, textAlign: "center", lineHeight: 20 },

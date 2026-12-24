@@ -57,14 +57,9 @@ describe("continueCards", () => {
     ).toEqual([]);
   });
 
-  it("puts the most recently touched first and offers at most three", () => {
-    const cards = continueCards([
-      item(1, { updated_at: "2026-10-01T00:00:00Z" }),
-      item(2, { updated_at: "2026-10-05T00:00:00Z" }),
-      item(3, { updated_at: "2026-10-03T00:00:00Z" }),
-      item(4, { updated_at: "2026-10-04T00:00:00Z" }),
-    ]);
-    expect(cards.map((c) => c.trackingId)).toEqual([2, 4, 3]);
+  it("puts the most recently touched first and offers at most six", () => {
+    const many = Array.from({ length: 8 }, (_, i) => item(i + 1, { updated_at: `2026-10-0${i + 1}T00:00:00Z` }));
+    expect(continueCards(many).map((c) => c.trackingId)).toEqual([8, 7, 6, 5, 4, 3]);
     expect(continueCards([item(1), item(2)], 1)).toHaveLength(1);
   });
 

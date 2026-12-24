@@ -77,8 +77,8 @@ it("summarises the library and shows what is new", async () => {
   expect(await screen.findByText("NEW FOR YOU")).toBeTruthy();
   expect(screen.getByText(/5 tracked/)).toBeTruthy();
   expect(screen.getByText("2 new chapters")).toBeTruthy();
-  // the bell counts everything unread in Updates: here the two new chapters
-  expect(screen.getByRole("button", { name: "Updates, 2 new" })).toBeTruthy();
+  // the Updates tab carries the unread count, so the Library has no bell of its own
+  expect(screen.queryByRole("button", { name: /^Updates/ })).toBeNull();
 });
 
 it("lists titles you are behind on first, with how many chapters behind", async () => {
@@ -194,13 +194,10 @@ it("opens a title from its row", async () => {
   expect(router.push).toHaveBeenCalledWith({ pathname: "/manga/[id]", params: { id: "2" } });
 });
 
-it("takes you to Updates from 'See all' and from the bell", async () => {
+it("takes you to Updates from 'See all'", async () => {
   await renderLibrary();
   await screen.findByText("NEW FOR YOU");
   await fireEvent.press(screen.getByRole("link", { name: "See all" }));
-  expect(router.navigate).toHaveBeenCalledWith("/updates");
-  (router.navigate as jest.Mock).mockClear();
-  await fireEvent.press(screen.getByRole("button", { name: "Updates, 2 new" }));
   expect(router.navigate).toHaveBeenCalledWith("/updates");
 });
 
@@ -347,9 +344,11 @@ describe("marking a chapter as read from NEW FOR YOU", () => {
   });
 
   describe("clearing the matching alerts", () => {
+    let unreadIds: () => number[] = () => [];
     /** The server's alerts; marking one read flips it, and the unread-only list drops it. */
     const serverAlerts = (initial: AppNotification[]) => {
       let all = initial;
+      unreadIds = () => all.filter((n) => !n.is_read).map((n) => n.id).sort();
       listAlerts.mockImplementation(async (opts?: { unreadOnly?: boolean }) => (opts?.unreadOnly ? all.filter((n) => !n.is_read) : all));
       markAlertRead.mockImplementation(async (id: number) => {
         all = all.map((n) => (n.id === id ? { ...n, is_read: true } : n));
@@ -366,12 +365,12 @@ describe("marking a chapter as read from NEW FOR YOU", () => {
       ]);
       serverCatchesUp();
       await renderLibrary();
-      expect(await screen.findByRole("button", { name: "Updates, 4 new" })).toBeTruthy();
-      await fireEvent.press(screen.getByRole("button", { name: CARD.name }));
+      expect(unreadIds()).toEqual([10, 11, 12, 13]);
+      await fireEvent.press(await screen.findByRole("button", { name: CARD.name }));
 
       await waitFor(() => expect(markAlertRead).toHaveBeenCalledTimes(2));
       expect(markAlertRead.mock.calls.map((c) => c[0]).sort()).toEqual([10, 11]);
-      expect(await screen.findByRole("button", { name: "Updates, 2 new" })).toBeTruthy();
+      await waitFor(() => expect(unreadIds()).toEqual([12, 13]));
     });
 
     it("does not touch alerts when saving the chapter fails", async () => {
