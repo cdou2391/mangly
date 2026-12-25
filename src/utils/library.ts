@@ -12,9 +12,6 @@ export const FILTERS: { key: LibraryFilter; label: string }[] = [
   { key: "dropped", label: "Dropped" },
 ];
 
-/** Below this many titles in the library, the recommendations come first: there is little of your own to show above them. */
-export const FEW_TITLES = 4;
-
 export const unreadOf = (item: TrackedManga): number | null =>
   unreadChapters(item.last_chapter_read, item.manga.latest_chapter);
 

@@ -16,7 +16,7 @@ Types live in `src/api/types.ts` and mirror `backend/app/schemas` in MangaPulse.
 | GET | `/tracked-manga/stats` | Settings |
 | GET | `/tracked-manga/recent-chapters` | Updates |
 | POST | `/tracked-manga/from-source` | Search → Track |
-| GET | `/tracked-manga/{id}/chapters` | Title page (open your chapter, the next one), Library Continue |
+| GET | `/tracked-manga/{id}/chapters` | Title page (open your chapter, the next one) |
 | PATCH | `/tracked-manga/{id}` | Progress, status, notification toggle |
 | DELETE | `/tracked-manga/{id}` | Remove |
 | GET | `/manga/search?q=&source=` | Search |

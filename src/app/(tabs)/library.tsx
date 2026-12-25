@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { trackingApi } from "@/api/endpoints";
 import type { TrackedManga } from "@/api/types";
 import { Button, ErrorNote, Screen } from "@/components/ui";
@@ -10,27 +10,21 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { FilterChips } from "@/components/library/FilterChips";
 import { LibraryRow } from "@/components/library/LibraryRow";
 import { NewRail } from "@/components/library/NewRail";
-import { ContinueRail } from "@/components/library/ContinueRail";
 import { HeroPicks } from "@/components/library/HeroPicks";
 import { MoodEntry } from "@/components/mood/MoodEntry";
 import { LibraryControls } from "@/components/library/LibraryControls";
 import { Pager } from "@/components/library/Pager";
-import { countByFilter, FEW_TITLES, type LibraryFilter } from "@/utils/library";
+import { countByFilter, type LibraryFilter } from "@/utils/library";
 import { applyView, hasUnread, isNarrowed, paginate, type LibraryView } from "@/utils/libraryView";
 import { FILTERS } from "@/utils/library";
-import { openInBrowser } from "@/utils/browser";
 import { useOpenChapter } from "@/hooks/useOpenChapter";
-import { chaptersWithin, RESUME_WAIT_MS } from "@/hooks/useChapterList";
 import { useFollowPick, useHomePicks } from "@/hooks/useHomePicks";
 import { useSortPreference } from "@/hooks/useSortPreference";
 import { useWarmBrowser } from "@/hooks/useWarmBrowser";
-import { chapterAfter } from "@/utils/chapterList";
-import { continueCards, type ContinueCard } from "@/utils/continueReading";
 import { fromRecent } from "@/utils/feed";
 import { palette } from "@/theme";
 
 export default function Library() {
-  const qc = useQueryClient();
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [query, setQuery] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -47,31 +41,6 @@ export default function Library() {
   const items = tracked.data;
   const picks = useHomePicks();
   const { states: followStates, follow } = useFollowPick();
-  // Opens the next chapter of a title being read: asks for the title's chapter list (kept for a while, so usually instant), finds the
-  // chapter after the last one read and opens its page. If the list does not come in a few seconds, or has no such chapter, it opens
-  // the page of the last chapter read instead (its own "next" button goes on from there), or the title. Never changes progress.
-  const [resuming, setResuming] = useState<number | null>(null);
-  const looking = useRef(false); // set at once, so a second tap in the same moment is ignored before the screen has caught up
-  const resumeReading = useCallback(
-    async (card: ContinueCard) => {
-      if (looking.current) return;
-      let url = card.url;
-      if (card.hasSource) {
-        looking.current = true;
-        setResuming(card.trackingId);
-        try {
-          const found = await chaptersWithin(qc, card.trackingId, RESUME_WAIT_MS);
-          url = (found && chapterAfter(found.chapters, card.read)?.url) || card.url;
-        } finally {
-          looking.current = false;
-          setResuming(null);
-        }
-      }
-      if (url) void openInBrowser(url);
-      else router.push({ pathname: "/manga/[id]", params: { id: String(card.trackingId) } });
-    },
-    [qc],
-  );
   const counts = useMemo(() => countByFilter(items ?? []), [items]);
   const behindCount = useMemo(() => (items ?? []).filter(hasUnread).length, [items]);
   // Search, filters and sorting run on the library already on the phone: instant, and the same offline. The list is shown a page at a time.
@@ -95,9 +64,6 @@ export default function Library() {
     setPageNo(1);
   };
   const fresh = useMemo(() => (recent.data ?? []).filter((c) => c.is_new).slice(0, 10), [recent.data]);
-  // What NEW FOR YOU shows is left out of Continue reading (the same chapter twice); until it is known, nothing is shown there, so a card
-  // does not appear and then vanish.
-  const resume = useMemo(() => (recent.isLoading ? [] : continueCards(items ?? [], undefined, fresh)), [items, fresh, recent.isLoading]);
   // Only claim "all caught up" once both lists have loaded and there is something being followed; never while loading or after an error.
   const caughtUp = recent.isSuccess && fresh.length === 0 && (items?.length ?? 0) > 0;
 
@@ -120,37 +86,12 @@ export default function Library() {
       </>
     );
 
-  // Recommendations and Pick by mood come after your own titles. With only a few titles there is nothing much to put first, so they go
-  // above the list instead, where a new reader will see them.
-  const discoverFirst = items !== undefined && items.length < FEW_TITLES;
-  const hasPicks = (picks.data?.length ?? 0) > 0;
-  const discover =
-    items === undefined ? null : (
-      <View>
-        {hasPicks ? (
-          <Text accessibilityRole="header" style={styles.forYou}>
-            FOR YOU
-          </Text>
-        ) : null}
-        <HeroPicks
-          picks={picks.data ?? []}
-          settled={!picks.isPending}
-          states={followStates}
-          onFollow={follow}
-          onSearch={() => router.navigate("/search")}
-          compact={!discoverFirst}
-          fallback={discoverFirst}
-        />
-        <MoodEntry onOpen={() => router.push("/mood")} />
-      </View>
-    );
-
   const header = (
     <>
       <ScreenHeader title="Library" subtitle={subtitle} />
-      <ContinueRail cards={resume} resumingId={resuming} onResume={resumeReading} />
+      <HeroPicks picks={picks.data ?? []} settled={!picks.isPending} states={followStates} onFollow={follow} onSearch={() => router.navigate("/search")} />
+      <MoodEntry onOpen={() => router.push("/mood")} />
       <NewRail chapters={fresh} caughtUp={caughtUp} onOpen={(c) => openChapter(fromRecent(c))} onSeeAll={() => router.navigate("/updates")} />
-      {discoverFirst ? discover : null}
       {items && items.length > 0 ? (
         <View onLayout={(e) => (controlsY.current = e.nativeEvent.layout.y)}>
           <LibraryControls query={query} onQuery={changeView(setQuery)} sort={sort} onSort={changeView(setSort)} />
@@ -187,12 +128,7 @@ export default function Library() {
         data={tracked.isLoading ? [] : page.items}
         keyExtractor={(i) => String(i.id)}
         ListHeaderComponent={header}
-        ListFooterComponent={
-          <>
-            <Pager page={page} onPage={goToPage} />
-            {discoverFirst ? null : discover}
-          </>
-        }
+        ListFooterComponent={<Pager page={page} onPage={goToPage} />}
         contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={tracked.isRefetching} onRefresh={refresh} tintColor={palette.primary} colors={[palette.primary]} progressBackgroundColor={palette.card} />}
         renderItem={({ item }) => (
@@ -247,7 +183,6 @@ function Skeleton() {
 
 const styles = StyleSheet.create({
   cell: { paddingHorizontal: 20, paddingBottom: 11 },
-  forYou: { color: palette.muted, fontSize: 12, fontWeight: "800", letterSpacing: 2, paddingHorizontal: 20, marginTop: 8, marginBottom: 12 },
   empty: { alignItems: "center", gap: 10, paddingHorizontal: 32, paddingTop: 56 },
   emptyTitle: { color: palette.text, fontSize: 18, fontWeight: "800" },
   emptyHint: { color: palette.muted, fontSize: 14, textAlign: "center", lineHeight: 20 },

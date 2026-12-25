@@ -7,7 +7,6 @@ import type { FollowState } from "@/hooks/useHomePicks";
 import { palette } from "@/theme";
 
 const HEIGHT = 300;
-const COMPACT_HEIGHT = 230;
 
 /** The label on a card. */
 export const pickLabel = (p: HomePick) => (p.kind === "similar" ? "SIMILAR" : "POPULAR");
@@ -45,7 +44,7 @@ function Fallback({ onSearch }: { onSearch: () => void }) {
 /**
  * A full-width banner of recommended titles, one page per title, swiped sideways. Each page is the cover edge to edge with the
  * title inside it, a label (SIMILAR: like something in the library; POPULAR: followed by other readers) and a Track button. With
- * nothing to recommend it shows an invitation to search instead (unless `fallback` is off), but only once the picks have settled
+ * nothing to recommend it shows an invitation to search instead, but only once the picks have settled
  * (`settled`): while they are still being asked for it shows nothing, so a banner is not swapped for another.
  *
  * Deliberately a plain paging ScrollView (no snapping arithmetic, no virtualized list): there are at most a dozen pages, and
@@ -58,8 +57,6 @@ export function HeroPicks({
   states,
   onFollow,
   onSearch,
-  compact = false,
-  fallback = true,
 }: {
   picks: HomePick[];
   /** True once the picks have been answered (with titles, with none, or with an error) and not while they are loading. */
@@ -67,15 +64,11 @@ export function HeroPicks({
   states: Record<number, FollowState>;
   onFollow: (pick: HomePick) => void;
   onSearch: () => void;
-  /** A shorter banner, for when it is not the first thing on the screen. */
-  compact?: boolean;
-  /** Show the invitation to search when there is nothing to recommend; off where an empty banner is better left out. */
-  fallback?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
   const pages = picks.length;
-  if (pages === 0) return settled && fallback ? <Fallback onSearch={onSearch} /> : null;
+  if (pages === 0) return settled ? <Fallback onSearch={onSearch} /> : null;
 
   // Follows the scroll itself (not only where a swipe comes to rest), so the dots are right however the page was reached.
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
@@ -100,7 +93,7 @@ export function HeroPicks({
           return (
             <View
               key={item.id}
-              style={[styles.page, { width }, compact && styles.compact]}
+              style={[styles.page, { width }]}
               accessible
               accessibilityLabel={[item.title, pickLabel(item).toLowerCase(), sub].filter(Boolean).join(". ")}
             >
@@ -155,7 +148,6 @@ const styles = StyleSheet.create({
   wrap: { marginBottom: 22 },
   page: { height: HEIGHT, backgroundColor: palette.raised },
   fallback: { height: 220 },
-  compact: { height: COMPACT_HEIGHT },
   tag: { position: "absolute", top: 16, left: 20, backgroundColor: palette.primaryFill, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 4 },
   tagSimilar: { backgroundColor: "rgba(0,0,0,0.62)", borderWidth: 1, borderColor: palette.primary },
   tagText: { color: "#fff", fontSize: 12, fontWeight: "800", letterSpacing: 1 },
