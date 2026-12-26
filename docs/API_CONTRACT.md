@@ -10,20 +10,24 @@ Types live in `src/api/types.ts` and mirror `backend/app/schemas` in MangaPulse.
 |---|---|---|
 | POST | `/auth/register` | Register |
 | GET | `/auth/me` | Session check |
-| POST | `/auth/change-password` | Settings (planned) |
-| POST | `/auth/forgot-password` | Login (planned) |
+| POST | `/auth/change-password` | Settings (revokes every session; the app signs this device in again) |
+| POST | `/auth/forgot-password` | Login |
 | GET | `/tracked-manga` | Library, title detail |
 | GET | `/tracked-manga/stats` | Settings |
 | GET | `/tracked-manga/recent-chapters` | Updates |
+| POST | `/tracked-manga` | Track a title by its id (recommendations) |
 | POST | `/tracked-manga/from-source` | Search → Track |
-| GET | `/tracked-manga/{id}/chapters` | Title page (open your chapter, the next one) |
+| GET | `/tracked-manga/{id}/chapters` | Title page (open your chapter, the next one). **MangaPulse `feat/chapter-list`: not yet deployed**; the app copes without it |
 | PATCH | `/tracked-manga/{id}` | Progress, status, notification toggle |
 | DELETE | `/tracked-manga/{id}` | Remove |
 | GET | `/manga/search?q=&source=` | Search |
+| GET | `/manga/details?url=&source=` | Preview before tracking |
+| GET | `/manga/home-picks?limit=` | Library banner (Similar / Popular) |
+| POST | `/recommendations/by-mood` | Pick by mood (feature-gated, 60 s timeout, shares the daily AI limit) |
 | GET | `/notifications` | Alerts |
 | GET | `/notifications/unread-count` | Tab badge |
 | PATCH | `/notifications/{id}/read`, `/notifications/read-all` | Alerts |
-| DELETE | `/notifications/read` | Alerts (planned) |
+| DELETE | `/notifications/read` | Updates (clear read alerts) |
 
 **Bearer support:** every endpoint above accepts `Authorization: Bearer <access_token>` (implemented in MangaPulse `feat/mobile-auth`). A bearer header takes precedence and, if sent, must be valid.
 

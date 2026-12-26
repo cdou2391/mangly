@@ -89,7 +89,7 @@ Tap                -> one chapter: Updates, then the chapter itself (marked read
 
 ## Out of scope for the first release
 
-iOS, offline reading queue, in-app chapter reader (chapters open in the system browser tab), AI recommendations, admin screens.
+iOS, offline reading queue, in-app chapter reader (chapters open in a Chrome Custom Tab, which cannot tell the app which page you are on; an in-app WebView would, at a cost: see the roadmap), admin screens. (AI recommendations were out of scope at first and are now built: Pick by mood.) What is planned next is in [`ROADMAP.md`](ROADMAP.md).
 
 ## Updates feed (alerts and new chapters merged)
 

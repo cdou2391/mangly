@@ -17,27 +17,29 @@ The app is shown to users as **MangaPulse** (the code lives in the `mangly` repo
 
 ## Status
 
+What the app does today. For what is next, see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
 | Area | State |
 |---|---|
-| Sign in / register / sign out | Implemented. Backend merged in MangaPulse PR #20; **must be deployed** for sign-in to work |
-| Library (search, filters, sorting, pages of ten), title detail, status, rating, progress edits (set the chapter by hand, continue reading) and Read first chapter (needs MangaPulse `feat/first-chapter`; the button appears once a title has its first-chapter link) | Implemented (existing API; search and paging run on the phone) |
+| Sign in / register / sign out | Implemented and deployed (MangaPulse PR #20, `feat/mobile-auth`) |
+| Library: recommendations banner and one NEW FOR YOU section at the top, then your titles (search, filters, sorting, pages of ten) | Implemented. The banner uses MangaPulse `GET /manga/home-picks` (deployed); search and paging run on the phone |
+| Title page: one clear way to read (next chapter, your chapter, first, latest, the site), progress card with set-the-chapter-by-hand and a guarded "mark all read", status, rating, tags | Implemented. Opening *your* chapter and the *next* one uses MangaPulse `GET /tracked-manga/{id}/chapters` (branch `feat/chapter-list`, **not yet merged or deployed**: until then the page uses the links it already had). Read first chapter needs `feat/first-chapter` (deployed) |
 | Updates feed (alerts and new chapters in one list), search with a preview before tracking | Implemented (existing API) |
-| Export the library as CSV or JSON, reading stats, clear read alerts | Implemented (built on the phone; clearing uses `DELETE /notifications/read`) |
-| Change password in the app | Implemented (existing `POST /auth/change-password`; this device is signed in again, other devices are signed out) |
-| Home hero: Similar / Popular recommendations | Implemented. Needs MangaPulse `GET /manga/home-picks` (to be deployed) |
-| Tags (genres) on the title page | Implemented (from the existing library list; spellings are unified by MangaPulse `feat/normalise-genres`) |
-| Library: recommendations banner and one NEW FOR YOU section at the top, then your titles | Implemented (the banner needs MangaPulse `GET /manga/home-picks`; the title page uses `GET /tracked-manga/{id}/chapters` to open your next chapter) |
-| New-chapter notifications | Implemented (background check, no backend change). Tapping one opens the chapter; Settings shows the last check, the typical delay and a test button. Delivery is delayed by Android, see ARCHITECTURE.md. Settings → Recent alerts lists when each chapter was found and when its notification was shown |
+| New-chapter notifications | Implemented (background check on the phone, no backend change). Tapping one opens the chapter; Settings shows the last check, the typical delay, a test button and **Recent alerts** (when each chapter was found and when its notification was shown). Delivery is delayed by Android, see ARCHITECTURE.md |
 | Pick by mood (AI) | Implemented for accounts with the `mood_recommendations` feature (existing endpoint; shares the daily AI limit) |
-| Judge my taste, admin | Not started |
+| Export the library as CSV or JSON, reading stats, clear read alerts, change password | Implemented (built on the phone, or existing endpoints) |
+| Look and feel: dark theme, motion between and inside screens, in-app confirmation dialogs, readable colours and tap sizes | Implemented (see ARCHITECTURE.md: Motion, Readability rules) |
+| Judge my taste, release timeline, admin screens, server push | Not started (see the roadmap) |
 
-The backend changes are specified in [`docs/BACKEND_WORK.md`](docs/BACKEND_WORK.md). Until the MangaPulse release containing PR #20 is deployed, sign-in returns 404 from `/auth/mobile/login`.
+The backend changes the app depends on are listed in [`docs/BACKEND_WORK.md`](docs/BACKEND_WORK.md).
 
 ## Installable APK
 
-Every push to a `claude/**` branch or a `v*` tag builds an APK in GitHub Actions (**Actions → Build APK**, artifact `mangly-apk`). Download it, unzip, and sideload the `.apk`. The build points at `https://mangapulse.corecrest.tech/api/v1` and fails if that URL is not in the compiled bundle.
+Every push to a `claude/**` branch or a `v*` tag builds an APK in GitHub Actions (**Actions → Build APK**, artifact `mangly-apk`; you need to be signed in to GitHub to download it, and it comes as a zip). The build points at `https://mangapulse.corecrest.tech/api/v1` and fails if that URL is not in the compiled bundle.
 
-- **Full app (default):** sign-in, library, updates (alerts and new chapters in one feed), search, settings. Needs the MangaPulse mobile auth endpoints deployed (`feat/mobile-auth`, merged as MangaPulse PR #20).
+**GitHub release (a download link that needs no sign-in).** Pushing a tag that starts with `v` (for example `v0.1.0`) also publishes that build as a GitHub release with `MangaPulse-<tag>.apk` and its `.sha256` attached, at `https://github.com/cdou2391/mangly/releases/download/<tag>/MangaPulse-<tag>.apk`. Creating the release by hand in the GitHub UI (new tag on the commit you want) works too: the workflow then attaches the APK to it. The repository is public, so a release is public. The tag must be created by a person; the version should match `version` in `app.json`.
+
+- **Full app (default):** sign-in, library, updates (alerts and new chapters in one feed), search, settings. Needs the MangaPulse mobile auth endpoints (`feat/mobile-auth`, merged as MangaPulse PR #20 and deployed).
 - **Shell:** only the splash and the empty home screen, no network. Set `EXPO_PUBLIC_SHELL_ONLY: "1"` in `.github/workflows/build-apk.yml`.
 
 **Splash screen:** Android 12+ only lets the native splash show a small icon on a flat colour, so the artwork (`assets/splash-art.jpg`) is drawn by the app itself. The native splash is a plain dark screen that hands over to the full-screen artwork (`src/components/SplashOverlay.tsx`) as soon as it has loaded; the artwork stays for at least 1.4 s, then fades out once the session is restored. To change it, replace `assets/splash-art.jpg` (portrait, about 1080x1920 or larger; it is scaled to cover the screen, so the edges may be trimmed on tall phones). The stylised name above the beating M is `assets/logo-wordmark.png` ("Manga" in white, "Pulse" in the app's red `#FF2A2A`; a transparent PNG about 1000 px wide; it is placed against the top of the M, centred, at most 340 points or 78 % of the screen wide, and fades with the rest of the splash). If you change its proportions, update `WORDMARK_RATIO` in `SplashOverlay.tsx`.
@@ -82,4 +84,5 @@ Notifications need no credentials. (Server push would: see "If instant delivery 
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — design, auth flow, notifications, security decisions
 - [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — every endpoint the app calls, existing and new
-- [`docs/BACKEND_WORK.md`](docs/BACKEND_WORK.md) — changes required in MangaPulse, with acceptance criteria
+- [`docs/BACKEND_WORK.md`](docs/BACKEND_WORK.md) — changes made in MangaPulse for the app, with acceptance criteria and where each stands
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — what is done, what is next, what is parked, and what is deliberately not planned
