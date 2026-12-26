@@ -202,7 +202,7 @@ export default function MangaDetail() {
         </Reveal>
 
         <Reveal delay={90} style={styles.group}>
-          <ReadActions primary={primary} others={others} currentLabel={started ? read : null} nextLabel={numbered(nextNumber)} siteName={site} onOpen={(url) => openInBrowser(url)} />
+          <ReadActions primary={primary} others={others} currentLabel={started ? read : null} nextLabel={numbered(nextNumber)} latestLabel={latest} siteName={site} onOpen={(url) => openInBrowser(url)} />
 
           <ProgressCard
             read={lr !== null && lr > 0 ? read : null}

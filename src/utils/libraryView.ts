@@ -1,14 +1,17 @@
 import type { TrackedManga } from "@/api/types";
+import { parseChapter } from "./chapters";
 import { unreadOf, sortLibrary, type LibraryFilter } from "./library";
 
 /** How many titles a page of the Library shows. */
 export const PAGE_SIZE = 10;
 
-export type SortKey = "behind" | "updated" | "added" | "az" | "za" | "rating";
+export type SortKey = "behind" | "updated" | "read" | "stale" | "added" | "az" | "za" | "rating";
 
 export const SORTS: { key: SortKey; label: string }[] = [
   { key: "behind", label: "Most unread first" },
   { key: "updated", label: "Recently updated" },
+  { key: "read", label: "Recently read" },
+  { key: "stale", label: "Read longest ago" },
   { key: "added", label: "Recently added" },
   { key: "az", label: "Title A to Z" },
   { key: "za", label: "Title Z to A" },
@@ -43,12 +46,34 @@ const byTitle = (a: TrackedManga, b: TrackedManga) => normalize(a.manga.canonica
 const time = (iso: string | null | undefined) => Date.parse(iso ?? "") || 0;
 const updatedAt = (i: TrackedManga) => time(i.preferred_source_record?.latest_chapter_at ?? i.manga.updated_at);
 
+/** Whether the reader has begun this title (is past chapter 0). */
+export const hasStarted = (i: TrackedManga) => (parseChapter(i.last_chapter_read) ?? 0) > 0;
+
+/**
+ * When the title was last read: the last time its entry in the library changed (the server keeps no separate "read at"), counted
+ * only for titles that have been started. Null for the rest, which have not been read.
+ */
+export const lastReadAt = (i: TrackedManga): string | null => (hasStarted(i) && time(i.updated_at) > 0 ? i.updated_at : null);
+
+/** Titles that have been read, ordered by when; the ones never started come last, by title. */
+const byLastRead = (items: TrackedManga[], newestFirst: boolean) =>
+  [...items].sort((a, b) => {
+    const ta = lastReadAt(a) === null ? null : time(a.updated_at);
+    const tb = lastReadAt(b) === null ? null : time(b.updated_at);
+    if (ta === null || tb === null) return (ta === null ? 1 : 0) - (tb === null ? 1 : 0) || byTitle(a, b);
+    return (newestFirst ? tb - ta : ta - tb) || byTitle(a, b);
+  });
+
 export function sortItems(items: TrackedManga[], sort: SortKey): TrackedManga[] {
   switch (sort) {
     case "behind":
       return sortLibrary(items);
     case "updated":
       return [...items].sort((a, b) => updatedAt(b) - updatedAt(a) || byTitle(a, b));
+    case "read":
+      return byLastRead(items, true);
+    case "stale":
+      return byLastRead(items, false);
     case "added":
       return [...items].sort((a, b) => time(b.created_at) - time(a.created_at) || byTitle(a, b));
     case "az":

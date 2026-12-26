@@ -32,3 +32,23 @@ it("opens the title when tapped, and sinks a little under the finger", async () 
   await fireEvent.press(row);
   expect(onPress).toHaveBeenCalledTimes(1);
 });
+
+describe("when it was last read", () => {
+  it("shows it between where you are and the latest chapter, and speaks it", async () => {
+    await render(<LibraryRow item={item} readWhen="5h ago" onPress={jest.fn()} />);
+    expect(screen.getByText("Ch. 5  ·  last read 5h ago  ·  Latest Ch. 9")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Berserk\. Read Ch\. 5\. Last read 5h ago\. Latest Ch\. 9\./ })).toBeTruthy();
+  });
+
+  it("says yesterday in lower case, and leaves a title you have not started as it was", async () => {
+    const { rerender } = await render(<LibraryRow item={item} readWhen="Yesterday" onPress={jest.fn()} />);
+    expect(screen.getByText(/last read yesterday/)).toBeTruthy();
+    await rerender(<LibraryRow item={{ ...item, last_chapter_read: null }} readWhen="Mon" onPress={jest.fn()} />);
+    expect(screen.getByText("Not started  ·  Latest Ch. 9")).toBeTruthy();
+  });
+
+  it("shows nothing extra when no date is given", async () => {
+    await render(<LibraryRow item={item} onPress={jest.fn()} />);
+    expect(screen.getByText("Read Ch. 5  ·  Latest Ch. 9")).toBeTruthy();
+  });
+});

@@ -24,6 +24,7 @@ export function ReadActions({
   others,
   currentLabel,
   nextLabel,
+  latestLabel,
   siteName,
   onOpen,
 }: {
@@ -33,11 +34,13 @@ export function ReadActions({
   currentLabel: string | null;
   /** The chapter after it ("Ch. 11"), when the title's chapter list has one. */
   nextLabel: string | null;
+  /** The newest chapter ("Ch. 101"), when known. */
+  latestLabel?: string | null;
   siteName: string | null;
   onOpen: (url: string) => void;
 }) {
   if (!primary && others.length === 0) return null;
-  const main = primary ? bigButton(primary.kind, currentLabel, nextLabel) : null;
+  const main = primary ? bigButton(primary.kind, currentLabel, nextLabel, currentLabel !== null, latestLabel ?? null) : null;
 
   return (
     <View style={styles.wrap}>
@@ -80,7 +83,7 @@ export function ReadActions({
   );
 }
 
-function bigButton(kind: ReadKind, current: string | null, next: string | null): { label: string; sub: string | null } {
+function bigButton(kind: ReadKind, current: string | null, next: string | null, started: boolean, latest: string | null): { label: string; sub: string | null } {
   switch (kind) {
     case "next":
       return { label: next ? `Read ${next}` : "Read next chapter", sub: current ? `You're on ${current}` : null };
@@ -89,9 +92,10 @@ function bigButton(kind: ReadKind, current: string | null, next: string | null):
     case "continue":
       return { label: "Continue reading", sub: current };
     case "first":
-      return { label: "Read first chapter", sub: null };
+      return { label: "Read first chapter", sub: "Start from the beginning" };
     default:
-      return { label: "Read latest chapter", sub: null };
+      // Not started and no way found to the first chapter: say so, rather than a button that quietly opens the end of the story.
+      return { label: latest && !started ? `Read latest chapter (${latest})` : "Read latest chapter", sub: started ? null : "The first chapter isn't available yet" };
   }
 }
 

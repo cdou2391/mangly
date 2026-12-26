@@ -7,16 +7,19 @@ import { readProgress, shortChapter } from "@/utils/chapters";
 import { unreadOf } from "@/utils/library";
 import { palette } from "@/theme";
 
-export function LibraryRow({ item, onPress }: { item: TrackedManga; onPress: () => void }) {
+/** `readWhen`: when the title was last read ("5h ago", "Mon"), shown when the list is ordered by it. */
+export function LibraryRow({ item, onPress, readWhen }: { item: TrackedManga; onPress: () => void; readWhen?: string }) {
   const read = shortChapter(item.last_chapter_read);
   const latest = shortChapter(item.manga.latest_chapter);
   const unread = unreadOf(item);
   const progress = readProgress(item.last_chapter_read, item.manga.latest_chapter);
   const behind = (unread ?? 0) > 0;
 
-  const parts = [read ? `Read ${read}` : "Not started", latest ? `Latest ${latest}` : null].filter(Boolean) as string[];
-  const summary = parts.join("  ·  "); // what is shown
-  const spoken = parts.join(". "); // what a screen reader says: sentences, not visual spacing
+  const when = read && readWhen ? (readWhen === "Yesterday" ? "yesterday" : readWhen) : null;
+  // Shown: "Ch. 10  ·  last read Mon  ·  Latest Ch. 12"; spoken: "Read Ch. 10. Last read Mon. Latest Ch. 12." (sentences, not visual spacing).
+  const shown = [read ? (when ? read : `Read ${read}`) : "Not started", when ? `last read ${when}` : null, latest ? `Latest ${latest}` : null].filter(Boolean) as string[];
+  const spoken = [read ? `Read ${read}` : "Not started", when ? `Last read ${when}` : null, latest ? `Latest ${latest}` : null].filter(Boolean).join(". ");
+  const summary = shown.join("  ·  ");
 
   return (
     <PressScale

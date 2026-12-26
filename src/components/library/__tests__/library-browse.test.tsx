@@ -173,7 +173,7 @@ describe("sorting", () => {
     await renderLibrary();
     await screen.findByText("Apple");
     await fireEvent.press(screen.getByRole("button", { name: /^Sort:/ }));
-    for (const label of ["Most unread first", "Recently updated", "Recently added", "Title A to Z", "Title Z to A", "Highest rated"]) {
+    for (const label of ["Most unread first", "Recently updated", "Recently read", "Read longest ago", "Recently added", "Title A to Z", "Title Z to A", "Highest rated"]) {
       expect(screen.getByRole("radio", { name: label })).toBeTruthy();
     }
     expect(screen.getByRole("radio", { name: "Most unread first" }).props.accessibilityState.checked).toBe(true);
@@ -184,6 +184,30 @@ describe("sorting", () => {
     await fireEvent.press(screen.getByRole("button", { name: /^Sort:/ }));
     await fireEvent.press(screen.getByRole("radio", { name: "Highest rated" }));
     expect(shown()).toEqual(["Apple", "banana", "Cherry"]);
+  });
+
+  it("orders by when you last read, and says when on each row only then", async () => {
+    list.mockResolvedValue([
+      { ...title("Older"), updated_at: "2026-01-05T12:00:00Z" },
+      { ...title("Newer"), updated_at: "2026-02-10T12:00:00Z" },
+      title("Fresh", { read: null }),
+    ]);
+    await renderLibrary();
+    await screen.findByText("Older");
+    expect(screen.queryByText(/last read/)).toBeNull(); // not in the default order
+    await fireEvent.press(screen.getByRole("button", { name: /^Sort:/ }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Recently read" }));
+    expect(shown()).toEqual(["Newer", "Older", "Fresh"]);
+    expect(screen.getByText(/^Ch\. 5\s+·\s+last read Feb 10/)).toBeTruthy();
+    expect(screen.getByText(/last read Jan 5/)).toBeTruthy();
+    expect(screen.getAllByText(/last read/)).toHaveLength(2); // the title you have not started has no date
+    await fireEvent.press(screen.getByRole("button", { name: /^Sort:/ }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Read longest ago" }));
+    expect(shown()).toEqual(["Older", "Newer", "Fresh"]);
+    expect(screen.getAllByText(/last read/)).toHaveLength(2); // the dates show in this order too
+    await fireEvent.press(screen.getByRole("button", { name: /^Sort:/ }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Recently added" }));
+    expect(screen.queryByText(/last read/)).toBeNull(); // and go away in the others
   });
 
   it("closes without changing anything when the backdrop is tapped", async () => {

@@ -1,6 +1,7 @@
 import { StyleSheet, Text } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { ProgressCard } from "../ProgressCard";
+import { ReadActions } from "../ReadActions";
 import { TAGS_SHOWN, TagList } from "../TagList";
 
 describe("TagList", () => {
@@ -83,6 +84,26 @@ describe("ProgressCard", () => {
     expect(screen.queryByText("Caught up")).toBeNull();
   });
 
+  it("does not call a title you have not started behind: it says how many chapters there are to read, without the warning badge", async () => {
+    await card({ read: null, latest: "Ch. 101", behindBy: 101, progress: 0, markLabel: "Mark Ch. 101 as read" });
+    expect(screen.getByText("Not started")).toBeTruthy();
+    expect(screen.getByText("101 to read")).toBeTruthy();
+    expect(screen.queryByText(/behind/)).toBeNull();
+    expect(screen.getByLabelText("Not started, of Ch. 101, 101 chapters to read")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mark Ch. 101 as read" })).toBeTruthy(); // the shortcut stays
+  });
+
+  it("says one chapter to read, and caps a huge number", async () => {
+    const { rerender } = await card({ read: null, latest: "Ch. 1", behindBy: 1, progress: 0, markLabel: null });
+    expect(screen.getByLabelText("Not started, of Ch. 1, 1 chapter to read")).toBeTruthy();
+    await rerender(
+      <ProgressCard read={null} latest="Ch. 5000" progress={0} behindBy={5000} markLabel={null} markBusy={false} onMark={jest.fn()}>
+        <Text>editor</Text>
+      </ProgressCard>,
+    );
+    expect(screen.getByText("999+ to read")).toBeTruthy();
+  });
+
   it("has a quiet shortcut to mark everything read, that does nothing while busy", async () => {
     const onMark = jest.fn();
     const { rerender } = await card({ onMark });
@@ -94,5 +115,30 @@ describe("ProgressCard", () => {
       </ProgressCard>,
     );
     expect(screen.getByRole("button", { name: "Mark Ch. 223 as read" }).props.accessibilityState?.disabled).toBeTruthy();
+  });
+});
+
+describe("ReadActions, for a title you have not started", () => {
+  const show = (props: Partial<React.ComponentProps<typeof ReadActions>>) =>
+    render(<ReadActions primary={null} others={[]} currentLabel={null} nextLabel={null} siteName="MangaRead" onOpen={jest.fn()} {...props} />);
+
+  it("says why it opens the latest chapter when there is no way to the first one", async () => {
+    await show({ primary: { kind: "latest", url: "https://x.test/101" }, latestLabel: "Ch. 101" });
+    expect(screen.getByRole("button", { name: "Read latest chapter (Ch. 101)" })).toBeTruthy();
+    expect(screen.getByText("The first chapter isn't available yet")).toBeTruthy();
+  });
+
+  it("does not say that without the latest chapter's number, or to someone who is reading", async () => {
+    const { rerender } = await show({ primary: { kind: "latest", url: "https://x.test/101" } });
+    expect(screen.getByRole("button", { name: "Read latest chapter" })).toBeTruthy();
+    await rerender(<ReadActions primary={{ kind: "latest", url: "https://x.test/101" }} others={[]} currentLabel="Ch. 10" nextLabel={null} latestLabel="Ch. 101" siteName={null} onOpen={jest.fn()} />);
+    expect(screen.getByRole("button", { name: "Read latest chapter" })).toBeTruthy();
+    expect(screen.queryByText("The first chapter isn't available yet")).toBeNull();
+  });
+
+  it("says the first chapter starts from the beginning", async () => {
+    await show({ primary: { kind: "first", url: "https://x.test/1" }, latestLabel: "Ch. 101" });
+    expect(screen.getByRole("button", { name: "Read first chapter" })).toBeTruthy();
+    expect(screen.getByText("Start from the beginning")).toBeTruthy();
   });
 });

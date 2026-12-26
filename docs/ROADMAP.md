@@ -10,9 +10,9 @@ These are small, and each one unlocks something that exists but is not reaching 
 
 | # | Item | Why | Needs |
 |---|---|---|---|
-| 1 | **Publish the `v0.1.0` release** | The APK is only available as a GitHub build artifact, which needs a sign-in and downloads as a zip. A release gives a public link with no sign-in: `https://github.com/cdou2391/mangly/releases/download/v0.1.0/MangaPulse-v0.1.0.apk` | You: create the release (or push the tag) on the commit you want; see "GitHub release" in the README. Pushing a tag was blocked in the AI coding session, so it has to be done by a person |
-| 2 | **Merge and deploy MangaPulse `feat/chapter-list`** | Gives the title page its "Read Ch. N+1" button and the "Ch. N" tile. Without it the page falls back to the links it already had (nothing breaks) | You: merge the branch, deploy |
-| 3 | **Check the chapter list on both sites** | The scrapers were tested against saved copies of the pages; the WeebCentral "Show All Chapters" copy is constructed, not a saved live response. Try one title on each site, and a very long series (1000+ chapters) for the first-load time | The deploy in item 2 |
+| 1 | ~~Publish the `v0.1.0` release~~ | **Done.** v0.1.0 and v0.1.1 are published with their APKs (see "GitHub release" in the README for how) | |
+| 2 | ~~Merge and deploy MangaPulse `feat/chapter-list`~~ | **Done.** Merged to MangaPulse `main` (`f1a9348`) and deployed | |
+| 3 | **Check the chapter list on both sites** | The scrapers were tested against saved copies of the pages; the WeebCentral "Show All Chapters" copy is constructed, not a saved live response. Try one title on each site, and a very long series (1000+ chapters) for the first-load time | Your phone, now that item 2 is deployed |
 | 4 | **Check the stored genres** | The aliases for tag spellings came from known variants, not live data. Run the query in "Genre list check" below and add any near-duplicates that remain (each is one line plus a small migration for old rows) | You: run the SQL on the production database |
 | 5 | **Try large system fonts** | Many heights are fixed (the banner, chips, buttons), so text may clip at large font sizes. Untested | A phone with the font size turned up |
 
@@ -33,7 +33,8 @@ ORDER BY g;
 | 7 | **A proper signing key for releases** | The APK is signed with the Expo debug key, which is public knowledge. Fine for personal testing; anyone could build a lookalike that installs over it. Switching later means uninstalling first | You: create a keystore and store it as a GitHub secret; then the workflow signs with it |
 | 8 | **"Mark Ch. N as read?" after reading** | Chapters open in a Chrome Custom Tab, which cannot tell the app which page you ended up on. Today progress changes only when you set it. A prompt when you come back to the app would catch most of it without a WebView | The app only |
 | 9 | **Refresh genres, summary, status and cover on the hourly scan** | They are written once, when a title is first added, so a site that later changes them is never picked up. Recommendations match titles by shared genres | Backend |
-| 10 | **Tap a tag to search or filter by it** | Tags now show on the title page but do nothing when tapped | The app only |
+| 10 | **A real "last read" date** | The Library's "Recently read" and "Read longest ago" orders use the title's `updated_at`, which changes on any edit (a rating, a status, a notification toggle), not only when you read. A `last_read_at` set when the progress changes would make them exact | Backend (a column and a migration), then the app |
+| 11 | **Tap a tag to search or filter by it** | Tags now show on the title page but do nothing when tapped | The app only |
 
 ## 3. Later (features, each needs a decision first)
 
@@ -78,5 +79,5 @@ ORDER BY g;
 | **Library** | Search, filters, sorting, pages; recommendations banner (Similar / Popular) at the top; one NEW FOR YOU section; Pick by mood for accounts with the feature |
 | **Title page** | One clear way to read (next chapter, your chapter, first, latest, the site); compact progress card; guarded "mark all read"; status list; tags; "First chapter" button |
 | **Look and feel** | Splash with the wordmark; motion between and inside screens; in-app confirmation dialogs; readable colours, 12-point minimum text, 44-point tap areas; no white flash between screens |
-| **Backend (MangaPulse)** | Mobile auth; clear a rating; home picks; first chapter links; one genre spelling per genre; chapter list (not yet deployed) |
+| **Backend (MangaPulse)** | Mobile auth; clear a rating; home picks; first chapter links; one genre spelling per genre; chapter list |
 | **Build** | GitHub Actions builds an APK on every push to a `claude/**` branch; a `v*` tag also publishes a GitHub release |

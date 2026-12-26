@@ -15,7 +15,8 @@ import { MoodEntry } from "@/components/mood/MoodEntry";
 import { LibraryControls } from "@/components/library/LibraryControls";
 import { Pager } from "@/components/library/Pager";
 import { countByFilter, type LibraryFilter } from "@/utils/library";
-import { applyView, hasUnread, isNarrowed, paginate, type LibraryView } from "@/utils/libraryView";
+import { formatWhen } from "@/utils/feed";
+import { applyView, hasUnread, isNarrowed, lastReadAt, paginate, type LibraryView } from "@/utils/libraryView";
 import { FILTERS } from "@/utils/library";
 import { useOpenChapter } from "@/hooks/useOpenChapter";
 import { useFollowPick, useHomePicks } from "@/hooks/useHomePicks";
@@ -133,7 +134,7 @@ export default function Library() {
         refreshControl={<RefreshControl refreshing={tracked.isRefetching} onRefresh={refresh} tintColor={palette.primary} colors={[palette.primary]} progressBackgroundColor={palette.card} />}
         renderItem={({ item }) => (
           <View style={styles.cell}>
-            <LibraryRow item={item} onPress={() => router.push({ pathname: "/manga/[id]", params: { id: String(item.id) } })} />
+            <LibraryRow item={item} readWhen={sort === "read" || sort === "stale" ? formatWhen(lastReadAt(item)) || undefined : undefined} onPress={() => router.push({ pathname: "/manga/[id]", params: { id: String(item.id) } })} />
           </View>
         )}
         ListEmptyComponent={

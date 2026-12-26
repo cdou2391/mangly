@@ -1,5 +1,5 @@
 import type { ReadingStatus, TrackedManga } from "@/api/types";
-import { DEFAULT_VIEW, PAGE_SIZE, SORTS, applyView, filterItems, hasUnread, isNarrowed, isSortKey, matchesQuery, normalize, paginate, sortItems, type LibraryView } from "../libraryView";
+import { DEFAULT_VIEW, PAGE_SIZE, SORTS, applyView, filterItems, hasStarted, hasUnread, isNarrowed, isSortKey, lastReadAt, matchesQuery, normalize, paginate, sortItems, type LibraryView } from "../libraryView";
 
 let n = 0;
 function item(name: string, over: Partial<TrackedManga> & { read?: string | null; latest?: string | null; author?: string | null; updated?: string; source?: string | null } = {}): TrackedManga {
@@ -101,7 +101,7 @@ describe("sorting", () => {
   ];
 
   it("has a label for every order, and recognises them", () => {
-    expect(SORTS.map((s) => s.key)).toEqual(["behind", "updated", "added", "az", "za", "rating"]);
+    expect(SORTS.map((s) => s.key)).toEqual(["behind", "updated", "read", "stale", "added", "az", "za", "rating"]);
     expect(SORTS.every((s) => s.label.length > 0)).toBe(true);
     expect(isSortKey("az")).toBe(true);
     expect(isSortKey("nope")).toBe(false);
@@ -119,6 +119,45 @@ describe("sorting", () => {
 
   it("recently updated: newest first", () => {
     expect(names(sortItems(items, "updated"))).toEqual(["banana", "Éclair", "Cherry", "Apple"]);
+  });
+
+  describe("by when it was last read", () => {
+    const read = (name: string, last: string | null, at: string) => item(name, { read: last, updated_at: at });
+    const shelf = [
+      read("Old", "5", "2026-01-01T00:00:00Z"),
+      read("Never", null, "2026-04-01T00:00:00Z"),
+      read("New", "5", "2026-03-01T00:00:00Z"),
+      read("Zero", "0", "2026-05-01T00:00:00Z"),
+      read("Mid", "5", "2026-02-01T00:00:00Z"),
+    ];
+
+    it("recently read: newest first, titles you have not started last (by title)", () => {
+      expect(names(sortItems(shelf, "read"))).toEqual(["New", "Mid", "Old", "Never", "Zero"]);
+    });
+
+    it("read longest ago: oldest first, titles you have not started still last", () => {
+      expect(names(sortItems(shelf, "stale"))).toEqual(["Old", "Mid", "New", "Never", "Zero"]);
+    });
+
+    it("breaks a tie by title", () => {
+      const tie = [read("b", "5", "2026-01-01T00:00:00Z"), read("a", "5", "2026-01-01T00:00:00Z")];
+      expect(names(sortItems(tie, "read"))).toEqual(["a", "b"]);
+      expect(names(sortItems(tie, "stale"))).toEqual(["a", "b"]);
+    });
+
+    it("counts a title as started only past chapter 0, and gives a read date only to those", () => {
+      expect(hasStarted(shelf[0])).toBe(true);
+      expect(hasStarted(shelf[1])).toBe(false); // no chapter
+      expect(hasStarted(shelf[3])).toBe(false); // chapter 0
+      expect(lastReadAt(shelf[0])).toBe("2026-01-01T00:00:00Z");
+      expect(lastReadAt(shelf[1])).toBeNull();
+      expect(lastReadAt(read("NoDate", "5", ""))).toBeNull();
+    });
+
+    it("works with filters and does not hide anything", () => {
+      expect(names(applyView(shelf, view({ query: "e", sort: "read" })))).toEqual(["New", "Never", "Zero"]);
+      expect(isNarrowed(view({ sort: "read" }))).toBe(false);
+    });
   });
 
   it("recently added: newest first", () => {

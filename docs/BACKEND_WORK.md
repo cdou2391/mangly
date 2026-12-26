@@ -10,7 +10,7 @@ The original work (items 1 and 2) was required before Mangly could sign in; item
 
 ## Later changes made in MangaPulse for the app
 
-Added after the original specification, each on its own branch and merged to MangaPulse `main`, except the last:
+Added after the original specification, each on its own branch and merged to MangaPulse `main`:
 
 | Branch | What it gives the app | Status |
 |---|---|---|
@@ -18,7 +18,7 @@ Added after the original specification, each on its own branch and merged to Man
 | `feat/home-picks`, `feat/home-picks-web` | `GET /manga/home-picks`: Similar and Popular recommendations for the Library banner (also shown on the web dashboard) | Merged and deployed |
 | `feat/first-chapter` | `first_chapter` and `first_chapter_url` on source records (the "First" button) | Merged and deployed |
 | `feat/normalise-genres` | One spelling per genre across both sites (migration `b9c0d1e2f3a4` rewrote the stored ones) | Merged and deployed |
-| `feat/chapter-list` | `GET /tracked-manga/{id}/chapters`: every chapter with its link, cached in Redis for 6 hours and dropped when the hourly scan finds a new chapter | **Pushed, not yet merged or deployed.** Until it is, the title page cannot open your own chapter or the next one by number and uses the links it already had |
+| `feat/chapter-list` | `GET /tracked-manga/{id}/chapters`: every chapter with its link, cached in Redis for 6 hours and dropped when the hourly scan finds a new chapter | Merged (`f1a9348`) and deployed. Without it the title page cannot open your own chapter or the next one by number and uses the links it already had |
 
 The sections below are the original specification. Where the implementation differs, the differences are listed here:
 

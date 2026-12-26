@@ -32,7 +32,10 @@ export function ProgressCard({
   children: ReactNode;
 }) {
   const caughtUp = behindBy === 0 && read !== null;
-  const spoken = [read ? `You are on ${read}` : "Not started", latest ? `of ${latest}` : null, behindBy ? `${behindBy} ${behindBy === 1 ? "chapter" : "chapters"} behind` : caughtUp ? "caught up" : null]
+  // Someone who has not started is not "behind" on anything: say how many chapters there are to read, without the warning colour.
+  const toRead = read === null && behindBy ? behindBy : null;
+  const count = (n: number) => `${n} ${n === 1 ? "chapter" : "chapters"}`;
+  const spoken = [read ? `You are on ${read}` : "Not started", latest ? `of ${latest}` : null, read === null ? (toRead ? `${count(toRead)} to read` : null) : behindBy ? `${count(behindBy)} behind` : caughtUp ? "caught up" : null]
     .filter(Boolean)
     .join(", ");
 
@@ -43,7 +46,11 @@ export function ProgressCard({
           <Text style={styles.now}>{read ?? "Not started"}</Text>
           {latest ? <Text style={styles.of}>of {latest}</Text> : null}
         </View>
-        {behindBy ? (
+        {toRead ? (
+          <View style={styles.toRead}>
+            <Text style={styles.toReadText}>{toRead > 999 ? "999+" : toRead} to read</Text>
+          </View>
+        ) : behindBy ? (
           <View style={styles.behind}>
             <Text style={styles.behindText}>{behindBy > 999 ? "999+" : behindBy} behind</Text>
           </View>
@@ -85,6 +92,8 @@ const styles = StyleSheet.create({
   of: { color: palette.muted, fontSize: 15, fontWeight: "600" },
   behind: { borderRadius: 9, borderWidth: 1, borderColor: "rgba(255,42,42,0.4)", backgroundColor: "rgba(255,42,42,0.12)", paddingHorizontal: 10, paddingVertical: 4 },
   behindText: { color: palette.primary, fontSize: 13, fontWeight: "800" },
+  toRead: { borderRadius: 9, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)", paddingHorizontal: 10, paddingVertical: 4 },
+  toReadText: { color: palette.muted, fontSize: 13, fontWeight: "700" },
   caught: { flexDirection: "row", alignItems: "center", gap: 5 },
   caughtText: { color: palette.success, fontSize: 13, fontWeight: "700" },
   track: { height: 5, borderRadius: 3, backgroundColor: "#262626", marginTop: 14, overflow: "hidden" },
