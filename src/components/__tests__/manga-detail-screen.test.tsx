@@ -105,7 +105,7 @@ describe("the page", () => {
   it("shows the title's tags, in the order the site lists them", async () => {
     list.mockResolvedValue([item({}, { genres: ["Action", "Sci-Fi", "Shounen"] })]);
     await renderDetail();
-    await screen.findByText("TAGS");
+    await screen.findByText("Action");
     expect(screen.getAllByText(/^(Action|Sci-Fi|Shounen)$/).map((n) => n.props.children)).toEqual(["Action", "Sci-Fi", "Shounen"]);
     expect(screen.getByLabelText("Sci-Fi")).toBeTruthy(); // each tag is read out on its own
   });
@@ -113,15 +113,29 @@ describe("the page", () => {
   it("shows a tag once, and skips blank ones", async () => {
     list.mockResolvedValue([item({}, { genres: ["Action", " Action ", "", "  ", "Drama"] })]);
     await renderDetail();
-    await screen.findByText("TAGS");
+    await screen.findByText("Action");
     expect(screen.getAllByText(/^(Action|Drama)$/).map((n) => n.props.children)).toEqual(["Action", "Drama"]);
   });
 
-  it.each([[null], [[]], [["", "  "]]])("has no tags section for a title without tags (%j)", async (genres) => {
+  it.each([[null], [[]], [["", "  "]]])("has no tags for a title without tags (%j)", async (genres) => {
     list.mockResolvedValue([item({}, { genres })]);
     await renderDetail();
     await screen.findByText("Naruto");
     expect(screen.queryByText("TAGS")).toBeNull();
+    expect(screen.queryByLabelText(/^Show \d+ more tags?$/)).toBeNull();
+    expect(screen.queryByText(/^\+\d+$/)).toBeNull();
+  });
+
+  it("shows the tags beside the cover, three of them, with the rest behind +N", async () => {
+    list.mockResolvedValue([item({}, { genres: ["Action", "Sci-Fi", "Shounen", "Drama", "Comedy"] })]);
+    await renderDetail();
+    await screen.findByText("Action");
+    expect(screen.queryByText("TAGS")).toBeNull(); // no section of their own: they sit under the pills in the top block
+    expect(screen.getAllByText(/^(Action|Sci-Fi|Shounen|Drama|Comedy)$/)).toHaveLength(3);
+    expect(screen.queryByText("Drama")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Show 2 more tags" }));
+    expect(screen.getByText("Drama")).toBeTruthy();
+    expect(screen.getByText("Comedy")).toBeTruthy();
   });
 
   it("collapses a long summary until asked", async () => {
@@ -129,6 +143,42 @@ describe("the page", () => {
     await renderDetail();
     await fireEvent.press(await screen.findByRole("button", { name: "Read more" }));
     expect(screen.getByRole("button", { name: "Show less" })).toBeTruthy();
+  });
+
+  it("shows three lines of a long summary until asked, and all of it after", async () => {
+    list.mockResolvedValue([item({}, { summary: "word ".repeat(80) })]);
+    await renderDetail();
+    const text = await screen.findByText(/^word word/);
+    expect(text.props.numberOfLines).toBe(3);
+    await fireEvent.press(screen.getByRole("button", { name: "Read more" }));
+    expect(screen.getByText(/^word word/).props.numberOfLines).toBeUndefined();
+  });
+
+  it("offers 'Read more' as soon as the summary needs more than three lines", async () => {
+    list.mockResolvedValue([item({}, { summary: "word ".repeat(30) })]);
+    await renderDetail();
+    expect(await screen.findByRole("button", { name: "Read more" })).toBeTruthy();
+  });
+
+  it("puts the status and rating card before the summary, so what you act on comes first", async () => {
+    list.mockResolvedValue([item({ rating: 4 }, { summary: "A short summary." })]);
+    await renderDetail();
+    await screen.findByText("A short summary.");
+    const out: string[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (typeof node === "string") return void out.push(node);
+      if (node && typeof node === "object") ((node as { children?: unknown[] | null }).children ?? []).forEach(walk);
+    };
+    walk(screen.toJSON());
+    const at = (t: string) => out.indexOf(t);
+    expect(at("Status")).toBeGreaterThan(-1);
+    expect(at("Rating")).toBeGreaterThan(at("Status"));
+    expect(at("ABOUT")).toBeGreaterThan(at("Rating"));
+    expect(at("New chapter alerts")).toBeGreaterThan(at("ABOUT"));
+    expect(screen.queryByText("READING STATUS")).toBeNull();
+    expect(screen.queryByText("YOUR RATING")).toBeNull();
+    expect(screen.queryByText("I'M UP TO CHAPTER")).toBeNull();
   });
 
   it("does not offer 'Read more' for a short summary", async () => {
@@ -270,7 +320,7 @@ describe("setting the chapter by hand", () => {
   const save = () => screen.getByRole("button", { name: "Save progress" });
   const open = async () => {
     await renderDetail();
-    await screen.findByText("I'M UP TO CHAPTER");
+    await screen.findByLabelText("Chapter you are up to");
   };
 
   it("starts from the saved chapter, with nothing to save yet", async () => {
@@ -608,9 +658,9 @@ describe("the rating", () => {
 
   it("starts as not rated: five stars, a hint, and nothing to clear", async () => {
     await renderDetail();
-    expect(await screen.findByText("YOUR RATING")).toBeTruthy();
+    expect(await screen.findByLabelText("Your rating. Not rated yet.")).toBeTruthy(); // said to a screen reader; not drawn while there is nothing to clear
     expect(stars()).toHaveLength(5);
-    expect(screen.getByText("Not rated yet")).toBeTruthy();
+    expect(screen.queryByText("Not rated yet")).toBeNull();
     expect(screen.queryByRole("button", { name: "Clear rating" })).toBeNull();
     expect(stars().every((s) => s.props.accessibilityState.selected === false)).toBe(true);
     expect(lit()).toEqual([false, false, false, false, false]);
@@ -653,7 +703,7 @@ describe("the rating", () => {
     await renderDetail();
     await fireEvent.press(await screen.findByRole("button", { name: "Clear rating" }));
     expect(update).toHaveBeenCalledWith(44, { rating: null });
-    expect(await screen.findByText("Not rated yet")).toBeTruthy();
+    expect(await screen.findByLabelText("Your rating. Not rated yet.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Clear rating" })).toBeNull();
   });
 
@@ -661,7 +711,7 @@ describe("the rating", () => {
     serverKeepsRatings(4);
     await renderDetail();
     await fireEvent.press(await screen.findByRole("button", { name: "Clear rating" }));
-    await screen.findByText("Not rated yet");
+    await screen.findByLabelText("Your rating. Not rated yet.");
     await fireEvent.press(screen.getByRole("radio", { name: "Rate 2 stars" }));
     expect(await screen.findByText("2 out of 5")).toBeTruthy();
   });
@@ -685,7 +735,7 @@ describe("the rating", () => {
     update.mockReturnValue(new Promise((_, reject) => (fail = reject)));
     await renderDetail();
     await fireEvent.press(await screen.findByRole("button", { name: "Clear rating" }));
-    expect(await screen.findByText("Not rated yet")).toBeTruthy();
+    expect(await screen.findByLabelText("Your rating. Not rated yet.")).toBeTruthy();
     await act(async () => fail(new ApiError(0, "Can't reach MangaPulse. Check your connection and try again later.")));
     expect(await screen.findByText("3 out of 5")).toBeTruthy();
   });
@@ -844,7 +894,7 @@ describe("the way to read", () => {
     await open("Continue reading");
     expect(screen.getByText("First")).toBeTruthy();
     expect(screen.getByText("Latest")).toBeTruthy();
-    expect(screen.getByText("Site")).toBeTruthy();
+    expect(screen.queryByText("Site")).toBeNull(); // the site is a small icon button beside the big one, not a tile with a word
     await fireEvent.press(screen.getByRole("button", { name: "Read latest chapter" }));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/latest", BROWSER_OPTIONS);
     await fireEvent.press(screen.getByRole("link", { name: "Open on MangaRead" }));
@@ -984,7 +1034,7 @@ describe("opening your own chapter and the next one", () => {
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://x.test/ch-10", BROWSER_OPTIONS);
     expect(screen.getByText("First")).toBeTruthy();
     expect(screen.getByText("Latest")).toBeTruthy();
-    expect(screen.getByText("Site")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open on MangaRead" })).toBeTruthy();
   });
 
   it("takes the next chapter by number, not by adding one: gaps and half chapters are followed", async () => {

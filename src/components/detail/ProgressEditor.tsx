@@ -5,7 +5,8 @@ import { MAX_CHAPTER, parseChapter, parseDraft, stepChapter } from "@/utils/chap
 import { palette } from "@/theme";
 
 /**
- * "I'm up to chapter N": a number with a step down and a step up, and Save once it differs from what is saved.
+ * "I'm up to chapter N": a number with a step down and a step up, and Save once it differs from what is saved (no heading of its own:
+ * it sits under "Ch. 10 of Ch. 223" in the progress card, which says what the number is).
  * For catching the tracker up after reading elsewhere, or taking it back after a mistaken tap on "Mark as read".
  * What is typed lives in the parent, so a save that fails leaves the reader's number in the field to try again.
  */
@@ -35,7 +36,6 @@ export function ProgressEditor({
 
   return (
     <View>
-      <Text style={styles.label}>I'M UP TO CHAPTER</Text>
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
@@ -48,6 +48,7 @@ export function ProgressEditor({
         </Pressable>
         <TextInput
           accessibilityLabel="Chapter you are up to"
+          accessibilityHint="Type the chapter you have read up to, then save"
           value={text}
           onChangeText={set}
           onFocus={() => setFocused(true)}
@@ -90,7 +91,6 @@ export function ProgressEditor({
 }
 
 const styles = StyleSheet.create({
-  label: { color: palette.subtle, fontSize: 12, fontWeight: "800", letterSpacing: 1.8, marginBottom: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   step: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: palette.raised, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)" },
   stepOff: { opacity: 0.4 },

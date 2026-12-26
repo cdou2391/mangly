@@ -85,10 +85,10 @@ export function ProgressCard({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)", padding: 16 },
+  card: { borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)", padding: 14 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   where: { flexDirection: "row", alignItems: "baseline", gap: 8, flexShrink: 1 },
-  now: { color: palette.text, fontSize: 22, fontWeight: "800", letterSpacing: -0.3 },
+  now: { color: palette.text, fontSize: 21, fontWeight: "800", letterSpacing: -0.3 },
   of: { color: palette.muted, fontSize: 15, fontWeight: "600" },
   behind: { borderRadius: 9, borderWidth: 1, borderColor: "rgba(255,42,42,0.4)", backgroundColor: "rgba(255,42,42,0.12)", paddingHorizontal: 10, paddingVertical: 4 },
   behindText: { color: palette.primary, fontSize: 13, fontWeight: "800" },
@@ -96,9 +96,9 @@ const styles = StyleSheet.create({
   toReadText: { color: palette.muted, fontSize: 13, fontWeight: "700" },
   caught: { flexDirection: "row", alignItems: "center", gap: 5 },
   caughtText: { color: palette.success, fontSize: 13, fontWeight: "700" },
-  track: { height: 5, borderRadius: 3, backgroundColor: "#262626", marginTop: 14, overflow: "hidden" },
+  track: { height: 5, borderRadius: 3, backgroundColor: "#262626", marginTop: 10, overflow: "hidden" },
   fill: { height: "100%", borderRadius: 3, backgroundColor: palette.primary },
-  editor: { marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)" },
-  mark: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 14, minHeight: 36 },
+  editor: { marginTop: 12 },
+  mark: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 4, minHeight: 34 },
   markText: { color: palette.muted, fontSize: 14, fontWeight: "700" },
 });

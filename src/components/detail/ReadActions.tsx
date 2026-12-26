@@ -16,8 +16,8 @@ const ICON: Record<ReadKind, IconName> = {
 
 /**
  * How to read this title, in order of what a reader wants: one big button for the obvious next step (the next chapter, or
- * wherever else the reader should start), and the other ways in as a row of quiet tiles under it. Opening any of them never
- * changes progress.
+ * wherever else the reader should start) with the title's site as a small square beside it, and the other ways in as a row of
+ * quiet tiles under it. Opening any of them never changes progress.
  */
 export function ReadActions({
   primary,
@@ -41,26 +41,41 @@ export function ReadActions({
 }) {
   if (!primary && others.length === 0) return null;
   const main = primary ? bigButton(primary.kind, currentLabel, nextLabel, currentLabel !== null, latestLabel ?? null) : null;
+  // The site is only ever a way out, so beside the big button it is a small square; without a big button it is a tile like the rest.
+  const site = primary ? others.find((o) => o.kind === "site") : undefined;
+  const tiles = others.filter((o) => o !== site);
 
   return (
     <View style={styles.wrap}>
       {primary && main ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={main.label}
-          onPress={() => onOpen(primary.url)}
-          style={({ pressed }) => [styles.primary, pressed && { opacity: 0.85 }]}
-        >
-          <Ionicons name={ICON[primary.kind]} size={20} color="#fff" />
-          <View>
-            <Text style={styles.primaryText}>{main.label}</Text>
-            {main.sub ? <Text style={styles.primarySub}>{main.sub}</Text> : null}
-          </View>
-        </Pressable>
+        <View style={styles.top}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={main.label}
+            onPress={() => onOpen(primary.url)}
+            style={({ pressed }) => [styles.primary, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name={ICON[primary.kind]} size={20} color="#fff" />
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.primaryText}>{main.label}</Text>
+              {main.sub ? <Text style={styles.primarySub}>{main.sub}</Text> : null}
+            </View>
+          </Pressable>
+          {site ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={tileText("site", currentLabel, siteName).spoken}
+              onPress={() => onOpen(site.url)}
+              style={({ pressed }) => [styles.siteButton, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name={ICON.site} size={22} color={palette.text} />
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
-      {others.length > 0 ? (
+      {tiles.length > 0 ? (
         <View style={styles.tiles}>
-          {others.map((o) => {
+          {tiles.map((o) => {
             const tile = tileText(o.kind, currentLabel, siteName);
             return (
               <Pressable
@@ -70,7 +85,7 @@ export function ReadActions({
                 onPress={() => onOpen(o.url)}
                 style={({ pressed }) => [styles.tile, pressed && { opacity: 0.8 }]}
               >
-                <Ionicons name={ICON[o.kind]} size={20} color={palette.text} />
+                <Ionicons name={ICON[o.kind]} size={18} color={palette.text} />
                 <Text numberOfLines={1} style={styles.tileText}>
                   {tile.label}
                 </Text>
@@ -114,11 +129,14 @@ function tileText(kind: ReadKind, current: string | null, site: string | null): 
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
-  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, minHeight: 58, paddingVertical: 8, borderRadius: 16, backgroundColor: palette.primaryFill },
+  wrap: { gap: 8 },
+  top: { flexDirection: "row", gap: 8, alignItems: "stretch" },
+  primary: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 16, backgroundColor: palette.primaryFill },
+  siteButton: { width: 56, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)", backgroundColor: palette.card },
   primaryText: { color: "#fff", fontSize: 17, fontWeight: "800" },
   primarySub: { color: "rgba(255,255,255,0.86)", fontSize: 12.5, fontWeight: "600", marginTop: 1 },
-  tiles: { flexDirection: "row", gap: 10 },
-  tile: { flex: 1, alignItems: "center", justifyContent: "center", gap: 5, minHeight: 64, paddingHorizontal: 6, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)", backgroundColor: palette.card },
+  tiles: { flexDirection: "row", gap: 8 },
+  // Icon beside the label, not above it: a row of tiles is 44 points tall instead of 64.
+  tile: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 44, paddingHorizontal: 6, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.13)", backgroundColor: palette.card },
   tileText: { color: "#D7D7DA", fontSize: 13, fontWeight: "700" },
 });

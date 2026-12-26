@@ -1,6 +1,7 @@
 import { StyleSheet, Text } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { ProgressCard } from "../ProgressCard";
+import { RatingStars } from "../RatingStars";
 import { ReadActions } from "../ReadActions";
 import { TAGS_SHOWN, TagList } from "../TagList";
 
@@ -140,5 +141,94 @@ describe("ReadActions, for a title you have not started", () => {
     await show({ primary: { kind: "first", url: "https://x.test/1" }, latestLabel: "Ch. 101" });
     expect(screen.getByRole("button", { name: "Read first chapter" })).toBeTruthy();
     expect(screen.getByText("Start from the beginning")).toBeTruthy();
+  });
+});
+
+describe("ReadActions, compact", () => {
+  const act = (kind: "next" | "current" | "first" | "latest" | "site") => ({ kind, url: `https://x.test/${kind}` });
+  const show = (props: Partial<React.ComponentProps<typeof ReadActions>>) =>
+    render(<ReadActions primary={act("next")} others={[]} currentLabel="Ch. 10" nextLabel="Ch. 11" siteName="MangaRead" onOpen={jest.fn()} {...props} />);
+
+  it("puts the site beside the big button as a small icon-only square, 44 points or more each way", async () => {
+    const onOpen = jest.fn();
+    await show({ others: [act("site")], onOpen });
+    const site = screen.getByRole("link", { name: "Open on MangaRead" });
+    const box = StyleSheet.flatten(site.props.style);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(screen.queryByText("Site")).toBeNull(); // an icon, no word
+    await fireEvent.press(site);
+    expect(onOpen).toHaveBeenCalledWith("https://x.test/site");
+  });
+
+  it("keeps the other ways in as slim tiles under the big button, 44 points tall, icon beside the label", async () => {
+    await show({ others: [act("current"), act("first"), act("latest"), act("site")] });
+    for (const label of ["Ch. 10", "First", "Latest"]) expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.queryByText("Site")).toBeNull();
+    const tile = StyleSheet.flatten(screen.getByRole("button", { name: "Read first chapter" }).props.style);
+    expect(tile.minHeight).toBe(44);
+    expect(tile.flexDirection).toBe("row");
+  });
+
+  it("shows the site as a tile with its name when there is no big button", async () => {
+    await show({ primary: null, others: [act("site")] });
+    expect(screen.getByText("Site")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open on MangaRead" })).toBeTruthy();
+  });
+
+  it("lets a long label wrap instead of pushing the site button off the screen", async () => {
+    await show({ primary: act("latest"), currentLabel: null, nextLabel: null, latestLabel: "Ch. 1011", others: [act("site")] });
+    expect(StyleSheet.flatten(screen.getByRole("button", { name: "Read latest chapter (Ch. 1011)" }).props.style).flex).toBe(1);
+  });
+});
+
+/** The font sizes of everything drawn on screen: an icon is a glyph whose size is its font size. */
+const glyphSizes = () => {
+  const sizes: number[] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (node && typeof node === "object") {
+      const n = node as { props?: { style?: unknown }; children?: unknown[] | null };
+      const size = (StyleSheet.flatten(n.props?.style as never) as { fontSize?: number } | undefined)?.fontSize;
+      if (typeof size === "number") sizes.push(size);
+      (n.children ?? []).forEach(walk);
+    }
+  };
+  walk(screen.toJSON());
+  return sizes;
+};
+
+describe("RatingStars, compact", () => {
+  const stars = (value: number | null, over: Partial<React.ComponentProps<typeof RatingStars>> = {}) =>
+    render(<RatingStars compact value={value} onRate={jest.fn()} onClear={jest.fn()} {...over} />);
+
+  it("draws no words while there is nothing to clear, and a screen reader still hears them", async () => {
+    await stars(null);
+    expect(screen.queryByText("Not rated yet")).toBeNull();
+    expect(screen.getByLabelText("Your rating. Not rated yet.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear rating" })).toBeNull();
+  });
+
+  it("shows the rating in words and Clear rating once there is a rating", async () => {
+    const onClear = jest.fn();
+    await stars(4, { onClear });
+    expect(screen.getByText("4 out of 5")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Clear rating" }));
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it("has smaller stars that can still be tapped easily", async () => {
+    await stars(null);
+    const star = screen.getByRole("radio", { name: "Rate 3 stars" });
+    const slop = star.props.hitSlop as { top?: number; bottom?: number } | number;
+    const around = typeof slop === "number" ? slop * 2 : (slop.top ?? 0) + (slop.bottom ?? 0);
+    expect(StyleSheet.flatten(star.props.style).padding * 2 + 30 + around).toBeGreaterThanOrEqual(44);
+    expect(glyphSizes()).toContain(30); // the 30 point stars that sum is worked out for
+    expect(glyphSizes()).not.toContain(36);
+  });
+
+  it("is the full size, with its words always, when not compact", async () => {
+    await render(<RatingStars value={null} onRate={jest.fn()} onClear={jest.fn()} />);
+    expect(screen.getByText("Not rated yet")).toBeTruthy();
+    expect(glyphSizes()).toContain(36);
   });
 });
