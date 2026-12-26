@@ -4,8 +4,13 @@ name: Build APK
 # Android SDK. The APK is uploaded as a run artifact. (Set EXPO_PUBLIC_SHELL_ONLY to "1" below to build
 # the splash + empty-home shell instead.)
 #
-# Pushing a tag that starts with "v" (for example v0.1.0) also publishes that build as a GitHub release, with
-# the APK and its SHA-256 attached. Branch pushes and manual runs only produce the artifact.
+# Releases publish themselves:
+#   - a push to a claude/** branch that changes the app builds it and publishes it as the next release (v0.1.4 -> v0.1.5), with
+#     the APK, its SHA-256 and the commit subjects since the last release as notes. A push that only touches documentation
+#     (docs/ or *.md) builds nothing; "[skip release]" in the last commit's message builds but does not publish.
+#   - pushing a tag that starts with "v" (for example v0.2.0) publishes that build as that release.
+#   - "Run workflow" builds an artifact, and publishes it too when "publish" is ticked.
+# What each run does is decided by scripts/release-plan.js.
 #
 # The app's version comes from the git tags, not from a file: a tag build is that tag's version, any other build is the
 # next patch after the latest tag (v0.1.4 -> 0.1.5), written into app.json and package.json inside the run only
@@ -21,6 +26,10 @@ on:
         type: choice
         options: [patch, minor, major]
         default: patch
+      publish:
+        description: "Also publish this build as a release (a build from a branch gets the next version after the latest tag)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,9 +46,49 @@ env:
   CI: "1"
 
 jobs:
+  plan:
+    # Seconds long: decides whether there is anything to build, and whether the result is published.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: List the files this push changed
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          # A new branch (no earlier commit) or a push the API cannot compare leaves the list empty, which counts as "the app changed".
+          if [ "${BEFORE//0/}" != "" ]; then
+            gh api "repos/$REPO/compare/$BEFORE...$SHA" --paginate --jq '.files[].filename' > changed.txt || : > changed.txt
+          fi
+          echo "Changed files:"; cat changed.txt 2>/dev/null || true
+
+      - name: Decide
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          PUBLISH_INPUT: ${{ inputs.publish }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          FILES_FILE: changed.txt
+        run: |
+          node scripts/release-plan.js | tee -a "$GITHUB_STEP_SUMMARY"
+
   apk:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      previous: ${{ steps.version.outputs.previous }}
     steps:
       - uses: actions/checkout@v4
 
@@ -115,40 +164,83 @@ jobs:
           retention-days: 14
 
   release:
-    # Only for a version tag, and only once the APK has built and passed its checks.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: apk
+    # Only when the plan says to publish (a version tag, or a branch push that changed the app), and only once the APK has built
+    # and passed its checks: a build that fails or is cancelled publishes nothing.
+    if: needs.plan.outputs.publish == 'true'
+    needs: [plan, apk]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write # create the release and attach files to it; nothing else in this workflow can write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the commit subjects since the last release become the notes
+
       - uses: actions/download-artifact@v4
         with:
           name: mangly-apk
           path: apk
 
-      - name: Name the files after the version
+      - name: Name the release and its files
+        id: name
         env:
-          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          VERSION: ${{ needs.apk.outputs.version }}
         run: |
+          # A tag build is that tag; a branch build is the next version the build worked out.
+          if [ "$REF_TYPE" = "tag" ]; then TAG="$REF_NAME"; else TAG="v$VERSION"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           mkdir release
           cp apk/*.apk "release/MangaPulse-${TAG}.apk"
           (cd release && sha256sum "MangaPulse-${TAG}.apk" > "MangaPulse-${TAG}.apk.sha256" && cat "MangaPulse-${TAG}.apk.sha256")
 
+      - name: Write the release notes
+        if: github.ref_type != 'tag'
+        env:
+          PREVIOUS: ${{ needs.apk.outputs.previous }}
+          SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "Android APK (arm64-v8a and x86_64). Open the file on your phone and allow installs from this source. Check the download against the .sha256 file if you like."
+            echo
+            if [ -n "$PREVIOUS" ]; then echo "### Changes since $PREVIOUS"; git log --no-merges --pretty='- %s' "$PREVIOUS..$SHA"; else echo "### Changes"; git log --no-merges --pretty='- %s' -n 20 "$SHA"; fi
+          } > notes.md
+          cat notes.md
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.name.outputs.tag }}
           REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          # A release made by hand in the GitHub UI creates the tag too, so it may already exist: then just attach the files.
-          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
-            gh release upload "$TAG" release/* --repo "$REPO" --clobber
+          if [ "$REF_TYPE" = "tag" ]; then
+            # A release made by hand in the GitHub UI creates the tag too, so it may already exist: then just attach the files.
+            if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+              gh release upload "$TAG" release/* --repo "$REPO" --clobber
+            else
+              gh release create "$TAG" release/* \
+                --repo "$REPO" \
+                --title "MangaPulse $TAG" \
+                --generate-notes \
+                --notes "Android APK (arm64-v8a and x86_64). Install it by opening the file on your phone and allowing installs from this source. Check the download against the .sha256 file if you like."
+            fi
           else
-            gh release create "$TAG" release/* \
-              --repo "$REPO" \
-              --title "MangaPulse $TAG" \
-              --generate-notes \
-              --notes "Android APK (arm64-v8a and x86_64). Install it by opening the file on your phone and allowing installs from this source. Check the download against the .sha256 file if you like."
+            # The tag does not exist yet: the release creates it at this commit. It is made as a draft first and published once
+            # the files are attached, so a run that stops half way leaves a draft nobody sees, never a release without its APK.
+            if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+              echo "::error::$TAG already exists as a published release; another run got there first"; exit 1
+            fi
+            # A draft left by an earlier run that stopped half way would clash with this one.
+            gh api "repos/$REPO/releases" --paginate --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id" | while read -r id; do
+              gh api -X DELETE "repos/$REPO/releases/$id"
+            done
+            gh release create "$TAG" release/* --repo "$REPO" --target "$SHA" --title "MangaPulse $TAG" --notes-file notes.md --draft
+            ID=$(gh api "repos/$REPO/releases" --paginate --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id" | head -1)
+            [ -n "$ID" ] || { echo "::error::the draft for $TAG was not found"; exit 1; }
+            gh api -X PATCH "repos/$REPO/releases/$ID" -F draft=false > /dev/null
+            echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"
           fi

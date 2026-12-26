@@ -9,6 +9,8 @@
  *   node scripts/release-version.js --tag v0.3.0    # exactly this tag (when a tag is what is being built)
  *   add --dry-run to print the version without writing any file
  *
+ * `previous` (the release tag just below the version) is also handed to the workflow, for the release notes.
+ *
  * It also sets the Android versionCode, which has to rise with every release for Android to accept one build over another:
  * 0.1.5 -> 105 (major * 10000 + minor * 100 + patch; minor and patch stay under 100).
  */
@@ -49,6 +51,14 @@ function next(tags, bump = "patch") {
   }
 }
 
+/** The highest release tag below `version` ("v0.1.4" for 0.1.5), for "what changed since"; "" when there is none. */
+function previous(tags, version) {
+  const here = parseTag(`v${version}`);
+  const below = tags.map((t) => [t.trim(), parseTag(t)]).filter(([, v]) => v && here && compare(v, here) < 0);
+  below.sort((a, b) => compare(a[1], b[1]));
+  return below.length ? below[below.length - 1][0] : "";
+}
+
 /** The Android versionCode for a "x.y.z" version. */
 function versionCode(version) {
   const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
@@ -78,18 +88,18 @@ function main(argv) {
     return i === -1 ? null : argv[i + 1];
   };
   const tag = arg("--tag");
+  const tags = execFileSync("git", ["tag", "--list", "v*"], { encoding: "utf8" }).split("\n").filter(Boolean);
   let version;
   if (tag) {
     if (!parseTag(tag)) throw new Error(`"${tag}" is not a release tag like v0.1.5.`);
     version = tag.trim().slice(1);
   } else {
-    const tags = execFileSync("git", ["tag", "--list", "v*"], { encoding: "utf8" }).split("\n").filter(Boolean);
     version = next(tags, arg("--bump") || "patch");
   }
   const code = versionCode(version);
   if (!argv.includes("--dry-run")) apply(process.cwd(), version);
   console.log(`version ${version} (versionCode ${code})`);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nversion_code=${code}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nversion_code=${code}\nprevious=${previous(tags, version)}\n`);
 }
 
 if (require.main === module) {
@@ -101,4 +111,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { parseTag, latest, next, versionCode, apply };
+module.exports = { parseTag, latest, next, previous, versionCode, apply };

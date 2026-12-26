@@ -2,7 +2,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { parseTag, latest, next, versionCode, apply } = require("../release-version");
+const { parseTag, latest, next, previous, versionCode, apply } = require("../release-version");
 
 const SCRIPT = path.join(__dirname, "..", "release-version.js");
 
@@ -49,6 +49,20 @@ describe("next", () => {
 
   it("rejects a bump it does not know", () => {
     expect(() => next(["v0.1.4"], "huge")).toThrow(/Unknown bump/);
+  });
+});
+
+describe("previous", () => {
+  it("is the release tag just below the version", () => {
+    expect(previous(["v0.1.3", "v0.1.4"], "0.1.5")).toBe("v0.1.4");
+    expect(previous(["v0.1.9", "v0.1.10", "v0.1.2"], "0.1.11")).toBe("v0.1.10");
+    expect(previous(["v0.1.3", "v0.1.4", "v0.2.0"], "0.1.4")).toBe("v0.1.3"); // a tag built again looks back, not forward
+  });
+
+  it("skips tags that are not releases, and is empty when there is nothing below", () => {
+    expect(previous(["v0.1.4", "nightly", "v0.2.0-rc.1"], "0.1.5")).toBe("v0.1.4");
+    expect(previous([], "0.1.0")).toBe("");
+    expect(previous(["v0.1.0"], "0.1.0")).toBe("");
   });
 });
 
@@ -127,7 +141,7 @@ describe("the command", () => {
     const dir = repo(["v0.1.4"]);
     const out = path.join(dir, "out.txt");
     execFileSync("node", [SCRIPT, "--dry-run"], { cwd: dir, env: { ...process.env, GITHUB_OUTPUT: out } });
-    expect(fs.readFileSync(out, "utf8")).toBe("version=0.1.5\nversion_code=105\n");
+    expect(fs.readFileSync(out, "utf8")).toBe("version=0.1.5\nversion_code=105\nprevious=v0.1.4\n");
   });
 
   it("fails clearly on a tag that is not a release", () => {
