@@ -248,7 +248,7 @@ In Search, tapping a result that is not yet in the library opens a **preview she
 
 Settings → **YOUR DATA** has **Export library as CSV** and **as JSON**.
 
-- **No backend.** The file is built on the phone from the library already loaded (`["tracked"]`, so it works offline) in `src/utils/exportLibrary.ts`: title, author, reading status, rating, last chapter read, latest chapter, status, genres, alerts on/off, source, source link, date added; A to Z. No server ids and no summaries. The JSON also holds the app name, when it was exported and the count.
+- **No backend.** The file is built on the phone from the library already loaded (`["tracked"]`, so it works offline) in `src/utils/exportLibrary.ts`: title, author, reading status, rating, last chapter read, **when it was last read** (the last time the title's entry changed, empty for a title not started: the same date as the Library's "Recently read" order, and with the same limit, since the server keeps no separate "read at"), latest chapter, status, genres, alerts on/off, source, source link, date added; A to Z. No server ids and no summaries. The JSON also holds the app name, when it was exported and the count.
 - **CSV:** UTF-8 with a byte-order mark (so Excel shows accents), CRLF line ends, quoted where needed. Titles come from scraped sites, so a text cell starting with `=`, `+`, `-` or `@` gets a leading apostrophe and cannot run as a spreadsheet formula.
 - **Hand-over:** the text is written to `mangapulse-library.csv|json` in the app's private cache and `expo-sharing` opens the system share sheet (save to Files or Drive, mail, a spreadsheet app). The next export replaces the file, and signing out deletes both. An empty library says "Nothing to export" instead of sharing a blank file.
 

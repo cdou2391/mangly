@@ -24,18 +24,28 @@ describe("CSV", () => {
 
   it("has a header row, then a row per title with the reader's own data", () => {
     const [header, row] = lines(toCsv([item("Naruto")]));
-    expect(header).toBe("title,author,reading_status,rating,last_chapter_read,latest_chapter,status,genres,alerts,source,url,added");
-    expect(row).toBe("Naruto,Kishimoto,reading,4,698,Chapter 700.5,ongoing,Action; Fantasy,true,mangaread,https://x.test/naruto/," + NOW);
+    expect(header).toBe("title,author,reading_status,rating,last_chapter_read,last_read,latest_chapter,status,genres,alerts,source,url,added");
+    expect(row).toBe("Naruto,Kishimoto,reading,4,698," + NOW + ",Chapter 700.5,ongoing,Action; Fantasy,true,mangaread,https://x.test/naruto/," + NOW);
   });
 
   it("leaves a cell empty when there is nothing to put in it", () => {
     const [, row] = lines(toCsv([item("Naruto", { rating: null, last_chapter_read: null, preferred_source_record: null }, { author: null, latest_chapter: null, genres: null })]));
-    expect(row).toBe("Naruto,,reading,,,,ongoing,,true,,," + NOW);
+    expect(row).toBe("Naruto,,reading,,,,,ongoing,,true,,," + NOW);
+  });
+
+  it("says when the title was last read, and leaves it empty for one that is not started", () => {
+    const read = "2026-09-01T08:30:00Z";
+    const rows = lines(toCsv([item("Akira", { last_chapter_read: "0", updated_at: NOW }), item("Naruto", { updated_at: read }), item("Bleach", { last_chapter_read: null, updated_at: NOW })]));
+    expect(rows[1].split(",")[5]).toBe(""); // chapter 0: not read
+    expect(rows[2].split(",")[5]).toBe(""); // no chapter: not read
+    expect(rows[3].split(",")[5]).toBe(read);
+    const json = JSON.parse(toJson([item("Akira", { last_chapter_read: "0" }), item("Naruto", { updated_at: read })], new Date(NOW)));
+    expect(json.titles.map((t: { last_read: string | null }) => t.last_read)).toEqual([null, read]);
   });
 
   it("prefers the status the reader set over the site's", () => {
     const [, row] = lines(toCsv([item("Naruto", { user_status_override: "hiatus" })]));
-    expect(row.split(",")[6]).toBe("hiatus");
+    expect(row.split(",")[7]).toBe("hiatus");
   });
 
   it("quotes commas, quotes and line breaks, doubling the quotes", () => {
@@ -67,7 +77,7 @@ describe("CSV", () => {
 
   it("keeps a genre from running as a formula too", () => {
     const [, row] = lines(toCsv([item("Naruto", {}, { genres: ["=1+1", "Action"] })]));
-    expect(row.split(",")[7]).toBe("'=1+1; Action");
+    expect(row.split(",")[8]).toBe("'=1+1; Action");
   });
 
   it("does not touch numbers: a rating is not text", () => {
@@ -76,7 +86,7 @@ describe("CSV", () => {
   });
 
   it("is only a header for an empty library", () => {
-    expect(lines(toCsv([]))).toEqual(["title,author,reading_status,rating,last_chapter_read,latest_chapter,status,genres,alerts,source,url,added", ""]);
+    expect(lines(toCsv([]))).toEqual(["title,author,reading_status,rating,last_chapter_read,last_read,latest_chapter,status,genres,alerts,source,url,added", ""]);
   });
 
   it("leaves out what is not the reader's: no ids, no summary", () => {
@@ -99,7 +109,7 @@ describe("JSON", () => {
     expect(out.titles.map((t: { title: string }) => t.title)).toEqual(["Akira", "Naruto"]);
     expect(out.titles[0]).toMatchObject({ rating: null, alerts: false, genres: [] });
     expect(out.titles[1]).toEqual({
-      title: "Naruto", author: "Kishimoto", reading_status: "reading", rating: 4, last_chapter_read: "698", latest_chapter: "Chapter 700.5", status: "ongoing",
+      title: "Naruto", author: "Kishimoto", reading_status: "reading", rating: 4, last_chapter_read: "698", last_read: NOW, latest_chapter: "Chapter 700.5", status: "ongoing",
       genres: ["Action", "Fantasy"], alerts: true, source: "mangaread", url: "https://x.test/naruto/", added: NOW,
     });
   });

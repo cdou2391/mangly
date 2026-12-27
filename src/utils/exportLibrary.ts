@@ -1,4 +1,5 @@
 import type { TrackedManga } from "@/api/types";
+import { lastReadAt } from "./libraryView";
 
 export type ExportFormat = "csv" | "json";
 
@@ -7,13 +8,18 @@ export const EXPORT_TYPES: Record<ExportFormat, { mime: string; label: string }>
   json: { mime: "application/json", label: "JSON" },
 };
 
-/** What is exported for each title: the reader's own data, plus enough to find the title again. No ids of the server. */
+/**
+ * What is exported for each title: the reader's own data, plus enough to find the title again. No ids of the server.
+ * `last_read` is when the title was last read: the last time its entry in the library changed (the server keeps no separate
+ * "read at"), empty for a title that has not been started. The same date the Library's "Recently read" order uses.
+ */
 const COLUMNS = [
   "title",
   "author",
   "reading_status",
   "rating",
   "last_chapter_read",
+  "last_read",
   "latest_chapter",
   "status",
   "genres",
@@ -34,6 +40,7 @@ function toRow(t: TrackedManga): Row {
     reading_status: t.reading_status,
     rating: t.rating,
     last_chapter_read: t.last_chapter_read,
+    last_read: lastReadAt(t),
     latest_chapter: t.manga.latest_chapter,
     status: t.user_status_override ?? t.manga.global_status,
     genres: t.manga.genres ?? [],
