@@ -4,8 +4,8 @@
  *
  *   - a pushed `v*` tag: build, and publish (the tag is the release)
  *   - a push to a branch: build and publish a new release unless every file it changed is documentation
- *     (docs/ or a .md file), in which case there is nothing new to ship; a commit message with "[skip release]" in the
- *     last commit of the push builds but does not publish. When the changed files cannot be listed, it counts as a code change.
+ *     (docs/ or a .md file), in which case there is nothing new to ship; "[skip release]" in the first line of the
+ *     last commit's message builds but does not publish. When the changed files cannot be listed, it counts as a code change.
  *   - "Run workflow" by hand: build; publish only when the `publish` box is ticked.
  *
  * Reads EVENT_NAME, REF_TYPE, PUBLISH_INPUT, MESSAGE and FILES_FILE (changed file names, one per line) from the environment and
@@ -23,7 +23,9 @@ function plan({ event, refType, files = [], message = "", publishInput = false }
   }
   const changed = files.map((f) => f.trim()).filter(Boolean);
   if (changed.length > 0 && changed.every(isDocs)) return { build: false, publish: false, reason: "only documentation changed" };
-  if (/\[skip release\]/i.test(message)) return { build: true, publish: false, reason: "the commit says [skip release]" };
+  // Only the first line (the subject) counts, so a message that merely talks about "[skip release]" in its body does not trigger it.
+  const subject = String(message).split("\n")[0];
+  if (/\[skip release\]/i.test(subject)) return { build: true, publish: false, reason: "the commit says [skip release]" };
   return { build: true, publish: true, reason: "the app changed" };
 }
 

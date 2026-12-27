@@ -40,7 +40,7 @@ Every push to a `claude/**` branch (except one that only changes documentation) 
 **Releases publish themselves (a download link that needs no sign-in).** A push to a `claude/**` branch that changes the app is built, and when the build and its checks pass it is published as the next release (`v0.1.4` → `v0.1.5`) with `MangaPulse-<tag>.apk` and its `.sha256` attached and the commit subjects since the last release as the notes: `https://github.com/cdou2391/mangly/releases/download/<tag>/MangaPulse-<tag>.apk`. The release is made as a draft and published once the files are attached, so a run that stops half way never leaves a release without its APK. Three ways to steer it:
 
 - **Documentation only:** a push that changes only `docs/` or `*.md` files builds nothing and publishes nothing.
-- **`[skip release]`** in the last commit's message of a push: the app is built (the APK is a run artifact) but no release is published.
+- **`[skip release]`** in the first line of the last commit's message of a push (the body is not read): the app is built (the APK is a run artifact) but no release is published.
 - **By hand:** *Actions → Build APK → Run workflow* builds an artifact, and also publishes it when *publish* is ticked (pick *minor* or *major* to move past a patch). Pushing a tag that starts with `v` (for example `v0.2.0`), or creating a release with a new tag in the GitHub UI, publishes that build as exactly that version.
 
 The repository is public, so a release is public. Everything is decided by `scripts/release-plan.js` (what a run does) and `scripts/release-version.js` (the version), both tested. The APK is still signed with the Expo debug key (see below).

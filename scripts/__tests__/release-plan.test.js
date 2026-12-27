@@ -29,6 +29,12 @@ describe("a push to a branch", () => {
     expect(push(["src/a.ts"], "skip release")).toMatchObject({ publish: true }); // only the bracketed words count
   });
 
+  it("only reads the first line of the message: talking about [skip release] in the body does not skip anything", () => {
+    expect(push(["src/a.ts"], "Publish a release by itself\n\n- '[skip release]' in the last commit builds without publishing")).toMatchObject({ build: true, publish: true });
+    expect(push(["src/a.ts"], "Try it [skip release]\n\nLonger text")).toMatchObject({ build: true, publish: false });
+    expect(push(["src/a.ts"], "Try it [skip release]\r\nWindows line ends")).toMatchObject({ publish: false });
+  });
+
   it("lets documentation-only win over [skip release]: nothing is built at all", () => {
     expect(push(["README.md"], "Docs [skip release]")).toMatchObject({ build: false, publish: false });
   });

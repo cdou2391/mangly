@@ -7,7 +7,7 @@ name: Build APK
 # Releases publish themselves:
 #   - a push to a claude/** branch that changes the app builds it and publishes it as the next release (v0.1.4 -> v0.1.5), with
 #     the APK, its SHA-256 and the commit subjects since the last release as notes. A push that only touches documentation
-#     (docs/ or *.md) builds nothing; "[skip release]" in the last commit's message builds but does not publish.
+#     (docs/ or *.md) builds nothing; "[skip release]" in the first line of the last commit's message builds but does not publish.
 #   - pushing a tag that starts with "v" (for example v0.2.0) publishes that build as that release.
 #   - "Run workflow" builds an artifact, and publishes it too when "publish" is ticked.
 # What each run does is decided by scripts/release-plan.js.
